@@ -1,0 +1,98 @@
+commit 4fd323f5367d13be4695b9c68177454d52b66a9b
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Thu Oct 15 14:35:30 2026 +0800
+
+    docs: replace pdf with markdown version
+
+ README.md                |    2 +-
+ docs/design_document.md  | 2044 ++++++++++++++++++++++++++++++++++++++++++++++
+ docs/design_document.pdf |  Bin 10354056 -> 0 bytes
+ 3 files changed, 2045 insertions(+), 1 deletion(-)
+
+commit 00df1be79ec3bbc42ec39078786e048519b13b38
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Thu Oct 15 14:32:17 2026 +0800
+
+    chore: add docker compose skeleton
+
+ docker-compose.yml | 83 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ nginx/Dockerfile   | 20 +++++++++++++
+ nginx/nginx.conf   | 35 +++++++++++++++++++++++
+ 3 files changed, 138 insertions(+)
+
+commit 16316c425be93fc6b74aced645c7257217f0e2f4
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Thu Oct 15 14:31:59 2026 +0800
+
+    chore: add frontend and mobile skeleton
+
+ frontend/.gitignore         |  6 ++++++
+ frontend/Dockerfile         | 10 ++++++++++
+ frontend/index.html         | 12 ++++++++++++
+ frontend/package.json       | 26 ++++++++++++++++++++++++++
+ frontend/src/App.vue        |  5 +++++
+ frontend/src/main.ts        | 13 +++++++++++++
+ frontend/template.env.local |  2 ++
+ frontend/tsconfig.json      | 21 +++++++++++++++++++++
+ frontend/vite.config.ts     | 24 ++++++++++++++++++++++++
+ mobile/manifest.json        | 31 +++++++++++++++++++++++++++++++
+ mobile/package.json         | 27 +++++++++++++++++++++++++++
+ mobile/pages.json           | 15 +++++++++++++++
+ 12 files changed, 192 insertions(+)
+
+commit 428e3d057ec87d3c2d807112b6e68ccc7cc132d2
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Thu Oct 15 14:31:36 2026 +0800
+
+    chore: add backend skeleton
+
+ backend/.gitignore                                 |   6 +
+ backend/Dockerfile                                 |  13 ++
+ backend/pom.xml                                    | 137 +++++++++++++++++++++
+ .../src/main/java/edu/zju/eas/EasApplication.java  |  12 ++
+ backend/src/main/resources/application-demo.yml    |   7 ++
+ backend/src/main/resources/application.yml         |  49 ++++++++
+ 6 files changed, 224 insertions(+)
+
+commit 8168c5179cc3e7c833e1d2fe551fa42fd7d9fd6c
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Thu Oct 15 14:31:12 2026 +0800
+
+    docs: add design document
+
+ docs/design_document.docx | Bin 0 -> 10214458 bytes
+ docs/design_document.pdf  | Bin 0 -> 10354056 bytes
+ 2 files changed, 0 insertions(+), 0 deletions(-)
+
+commit d3b12a5dcc0b3234610b7ce4a2fa43259725f957
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Thu Oct 15 14:31:12 2026 +0800
+
+    chore: init project structure
+
+ .gitignore                                         |  9 +++
+ README.md                                          | 86 ++++++++++++++++++++++
+ backend/src/main/java/edu/zju/eas/config/.gitkeep  |  0
+ .../src/main/java/edu/zju/eas/controller/.gitkeep  |  0
+ backend/src/main/java/edu/zju/eas/dto/.gitkeep     |  0
+ backend/src/main/java/edu/zju/eas/model/.gitkeep   |  0
+ .../src/main/java/edu/zju/eas/repository/.gitkeep  |  0
+ .../src/main/java/edu/zju/eas/response/.gitkeep    |  0
+ .../main/java/edu/zju/eas/service/flow/.gitkeep    |  0
+ .../src/main/java/edu/zju/eas/service/job/.gitkeep |  0
+ .../main/java/edu/zju/eas/service/notify/.gitkeep  |  0
+ backend/src/main/resources/db/demo/.gitkeep        |  0
+ backend/src/main/resources/db/migration/.gitkeep   |  0
+ frontend/public/.gitkeep                           |  0
+ frontend/src/components/.gitkeep                   |  0
+ frontend/src/composables/.gitkeep                  |  0
+ frontend/src/lib/.gitkeep                          |  0
+ frontend/src/router/.gitkeep                       |  0
+ frontend/src/stores/.gitkeep                       |  0
+ frontend/src/views/admin/.gitkeep                  |  0
+ mobile/components/.gitkeep                         |  0
+ mobile/lib/.gitkeep                                |  0
+ mobile/pages/.gitkeep                              |  0
+ mobile/static/.gitkeep                             |  0
+ template.env                                       | 17 +++++
+ 25 files changed, 112 insertions(+)
