@@ -1,3 +1,69 @@
+commit c201a4a68db1ed49353b735f1fa3724f7f9132a2
+Merge: 8553470 cf9d05c
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 05:46:22 2026 -0400
+
+    Merge branch 'feature/docker-dev' into dev
+
+commit cf9d05c61ec25a170896ddc26d1b70a99e94181c
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 05:46:22 2026 -0400
+
+    docs: correct statements that this machine has no Docker
+
+    Docker 29.8 is installed here and the deployment stack runs on it. The
+    test report now records that both the Testcontainers and the configured
+    PostgreSQL modes were run on this machine.
+
+ docs/archive/DEVELOPMENT_HANDOFF.md           |   4 +++-
+ docs/archive/README.md                        |   2 +-
+ docs/design_document.docx                     | Bin 12303001 -> 12323374 bytes
+ docs/design_document.md                       |   1 +
+ docs/experiment_report/README.md              |   2 +-
+ docs/experiment_report/experiment_report.docx | Bin 18024 -> 18054 bytes
+ docs/experiment_report/experiment_report.pdf  | Bin 327839 -> 328496 bytes
+ docs/test_report.md                           |   6 ++++--
+ 8 files changed, 10 insertions(+), 5 deletions(-)
+
+commit 955c8e497f7e0968439bbe996218965fed96ec91
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 05:46:22 2026 -0400
+
+    feat(dev): publish dependency ports for local development
+
+    docker-compose.dev.yml exposes PostgreSQL, MinIO and Mailpit SMTP on
+    127.0.0.1 so `mvn spring-boot:run` can reach them, and the README now
+    loads .env and maps its variables to the names the backend reads.
+    Verified end to end in an isolated compose project.
+
+ .gitignore             |  1 +
+ README.md              | 17 ++++++++++++++---
+ docker-compose.dev.yml | 12 ++++++++++++
+ 3 files changed, 27 insertions(+), 3 deletions(-)
+
+commit e1f057ac18c006f663b100b0a1bcbf4bbdc5d120
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 05:46:22 2026 -0400
+
+    build(test): upgrade Testcontainers to 1.21.4
+
+    Spring Boot 3.3 manages Testcontainers 1.19.8, which speaks Docker API
+    1.32; Docker 29 rejects anything below 1.40, so the Testcontainers path
+    could not start. Verified with Docker 29.8: 62 tests pass without any
+    EAS_TEST_PG_* variables.
+
+ backend/pom.xml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit 8553470e6830d0681cc6033176fd47e38030021f
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 04:55:53 2026 -0400
+
+    docs: export git log with file statistics
+
+ docs/git_log.txt | 905 ++++++++++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 869 insertions(+), 36 deletions(-)
+
 commit bf130edbbe3c0d8f1bbba7666118db2f351941b6
 Merge: a936bd8 a923d4a
 Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
