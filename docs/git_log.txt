@@ -1,3 +1,35 @@
+commit 0a577983d149c4e28144f793a1c901cf5dd8d671
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-16 01:36:27 -0400
+
+    fix(deploy): make docker compose deployment work end to end
+
+    - nginx forwards the full Host header; with $host the port was dropped and
+      same-origin POSTs on a non-80 port were rejected as invalid CORS requests
+    - build MinIO and mc from pinned source: official images are no longer published
+    - bake db/init into a postgres image so a 700 host directory (umask 077) can't
+      hide the init script from the container
+    - .dockerignore files; Maven/npm cache mounts and npm ci
+    - configurable HTTP_PORT / MAILPIT_PORT / APP_BASE_URL, pass COOKIE_SECURE and
+      EAS_ADMIN_PASSWORD to the backend
+    - verified: all 6 services healthy; web/H5, login + cookie refresh, upload and
+      download, SSE, mail via Mailpit, least-privilege DB and MinIO accounts
+
+commit e7d33ccc2c330a24073af53088df79e507b8e64b
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-16 01:36:27 -0400
+
+    feat(auth): bootstrap first system admin for non-demo deployments
+
+    When no SYS_ADMIN exists and EAS_ADMIN_PASSWORD is set, create user admin in
+    总经办 at startup (audited). No-op once an administrator exists.
+
+commit 06a2c954ca4b6b4c280904b0324649dc35b093e4
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-15 21:04:28 -0400
+
+    docs: refresh git log export
+
 commit b6eec57bc1bce13d713a245d0cc8cde082b24f67
 Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
 Date:   2026-10-15 21:04:13 -0400
