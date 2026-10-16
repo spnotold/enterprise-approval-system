@@ -1,3 +1,21 @@
+commit e4b3479d70b0e5d604aa1a21e071d2768744b225
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-15 18:03:11 -0400
+
+    fix: validate persisted date years before database writes
+
+commit b7605f31a04a400600cff4a72e673b8f008b79f8
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-15 18:00:55 -0400
+
+    fix(web): recover failed refresh inside approval dialog
+
+commit 4c21ffc9bfaaa2e5bbf166a15dd78d364030e02b
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-15 17:57:21 -0400
+
+    docs: add acceptance recording and sync verified project handoff
+
 commit e4088929cb5ba6bc36c75ac8ebc8deab3a4c1ad6
 Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
 Date:   2026-10-15 17:54:12 -0400
