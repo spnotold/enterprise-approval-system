@@ -1,3 +1,38 @@
+commit b6eec57bc1bce13d713a245d0cc8cde082b24f67
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-15 21:04:13 -0400
+
+    docs: record round-2 review fixes (60 backend tests)
+
+commit a6941902ba319516b9bb6dc9e716cc0f4c1114f0
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-15 21:03:54 -0400
+
+    test: best-effort cleanup of the demo test database
+
+commit 1e5dbd43315f093405b9f3f7cfe54d9e347845c5
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-15 21:02:33 -0400
+
+    fix: issues from round-2 backend review
+
+    - admin accounts never approve: TASK_HANDLE is dropped for SYS_ADMIN even with
+      business roles; approve/reject and transfer targets reject administrators
+    - transfer cannot hand a second countersign vote to someone who already acted
+      on the node
+    - cross-application invoice matches reveal the other application only to
+      finance approvers (Q18); others get the redacted warning
+    - audit administrator reads via scope=granted lists and LINKED summaries
+    - fractional cent values are rejected (400) instead of truncated
+    - custom fields: empty arrays are type-checked; NUMBER defaults to 4 decimals
+    - linkable applications capped at 100
+
+commit 57a0fc9a611c5e87e6704fc31716d3d0d7cdd5d8
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-15 20:58:22 -0400
+
+    docs: sync final test results and handoff (55 backend tests)
+
 commit e4b3479d70b0e5d604aa1a21e071d2768744b225
 Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
 Date:   2026-10-15 18:03:11 -0400
