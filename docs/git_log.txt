@@ -1,3 +1,339 @@
+commit 3be00a1213fc5ef43a6cd38480f2f7906b4efdb3
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:31:54 2026 -0400
+
+    docs: sync test counts and dev setup with review fixes
+
+    Backend tests grew to 78 and web tests to 92 after the review fixes; both the
+    Testcontainers and the local PostgreSQL runs pass. The local development step
+    now warns that the template JWT_SECRET placeholder is rejected at startup.
+
+ README.md           |  2 +-
+ docs/test_report.md | 19 ++++++++++++-------
+ 2 files changed, 13 insertions(+), 8 deletions(-)
+
+commit cc6c895d9b6ed765123d01c12a2988aa4888a5b0
+Merge: ef9a9ae 28a745c
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:29:29 2026 +0800
+
+    Merge pull request #11 from spnotold/feature/fix-refresh-rotation-race
+
+    fix(auth): 并发刷新时后到的请求走轮换宽限，不再清除共享的刷新 Cookie
+
+commit ef9a9aef398d2a4e99e41166fade3d7edda9588c
+Merge: 1e448d5 3b0551f
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:27:09 2026 +0800
+
+    Merge pull request #10 from spnotold/feature/fix-approver-eligibility
+
+    fix(flow): unify approver eligibility to require TASK_HANDLE
+
+commit 28a745c82c09e6b425dae07dc8983d5b8e7893b7
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:24:47 2026 -0400
+
+    fix(auth): 并发刷新时后到的请求走轮换宽限，不再清除共享的刷新 Cookie
+
+    两个标签页同时用同一刷新令牌刷新时，都读到 rotated_at 为空；先到的轮换成功，
+    后到的条件更新返回 0 行后直接 401，控制器随即清除 Cookie，可能删掉先到的请求
+    刚写入的新 Cookie，把用户踢下线。
+
+    - 条件更新返回 0 行时重新读取该记录：刚被轮换的按已有宽限逻辑处理
+      （Web 端只补发访问令牌、不动 Cookie），超出宽限仍按重用撤销整族
+    - 刷新令牌属于另一个账号（expectedUserId 不一致）时不再清除 Cookie，
+      那是另一个标签页当前的登录；其余失效情况照旧清除
+
+ .../edu/zju/eas/controller/AuthController.java     |   3 +-
+ .../main/java/edu/zju/eas/service/AuthService.java |  51 ++++++----
+ .../edu/zju/eas/security/RefreshRotationTest.java  | 110 +++++++++++++++++++++
+ 3 files changed, 146 insertions(+), 18 deletions(-)
+
+commit 3b0551f80c0c9166680278bf169281d572b862cd
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:25:44 2026 -0400
+
+    fix(flow): unify approver eligibility to require TASK_HANDLE
+
+    审批人解析与转办此前只看账号 ACTIVE，导致被撤销唯一角色（失去
+    TASK_HANDLE）的用户仍可被指定或转办为审批人，待办对其 403，流程卡死。
+
+    将资格判断统一为「ACTIVE 且拥有 TASK_HANDLE 且非系统管理员」，抽到
+    FlowQueryMapper.eligibleApprover 供审批人解析（单人/多人）与转办复用，
+    避免两处口径再次分叉。解析不到合格审批人时走既有替代/兜底规则并在快照
+    记录替代说明；转办目标不合格时返回 422 TRANSFER_TARGET_INVALID。
+
+ .../edu/zju/eas/repository/FlowQueryMapper.java    | 16 +++++
+ .../edu/zju/eas/service/flow/ApproverResolver.java |  7 +-
+ .../java/edu/zju/eas/service/flow/FlowEngine.java  |  4 +-
+ .../edu/zju/eas/flow/ApproverEligibilityTest.java  | 76 ++++++++++++++++++++++
+ 4 files changed, 97 insertions(+), 6 deletions(-)
+
+commit 1e448d5f9f15f9dbcccf7589efa2a9788181f179
+Merge: 80b40b2 825cb12
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:25:08 2026 +0800
+
+    Merge pull request #8 from spnotold/feature/fix-deliveries-title-leak
+
+    fix(admin): mask application titles in delivery query without BIZ_CONTENT_READ
+
+commit 80b40b2f567d221fd9b649e58d917e6ef2b9d006
+Merge: efb3b6a 6ea2ffc
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:24:49 2026 +0800
+
+    Merge pull request #9 from spnotold/feature/fix-grant-dates
+
+    fix(grants): 创建授权提交日期转为带 +08:00 偏移的 ISO 时间
+
+commit 6ea2ffc008da0cc603d7f9d0ce864dc6bcdd33e2
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:23:41 2026 -0400
+
+    fix(grants): submit grant validity dates as +08:00 ISO datetimes
+
+    Web 管理端创建授权时，el-date-picker 的 YYYY-MM-DD 纯日期被后端
+    OffsetDateTime 反序列化拒绝，返回 400。提交前按上海时区折算：
+    生效日取当天 00:00，失效日含当天（存次日 00:00，与后端
+    valid_until > now 的严格比较及 Times.endExclusive 语义一致）。
+    列表有效期列相应显示最后有效日，与所选失效日期一致。
+
+    补 MockMvc 测试：带 +08:00 ISO 日期的创建返回 200 且当天有效，
+    纯日期负载返回 400。
+
+ .../edu/zju/eas/admin/AdminTemplateStatsTest.java  | 24 ++++++++++++++++++++++
+ frontend/src/views/admin/Grants.vue                | 24 ++++++++++++++++++----
+ 2 files changed, 44 insertions(+), 4 deletions(-)
+
+commit efb3b6ada351cad64ac8ef8a88f488b07ccb73ec
+Merge: b4d3c6a 4e8cd80
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:20:52 2026 +0800
+
+    Merge pull request #7 from spnotold/feature/fix-docs-small
+
+    docs: fix small doc errors and remove unused frontend/Dockerfile
+
+commit b4d3c6a4ea4e41eb769b521ba9db5ea8a258d5fb
+Merge: bcf8fe8 6bb28c8
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:20:21 2026 +0800
+
+    Merge pull request #6 from spnotold/feature/fix-transfer-reason-length
+
+    fix(flow): 转办原因不再超出 approval_log.comment 列宽
+
+commit 825cb12cdd043028cda6a980a74b186dc145930d
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:20:11 2026 -0400
+
+    fix(admin): mask application titles in delivery query without BIZ_CONTENT_READ
+
+ .../zju/eas/service/admin/AdminQueryService.java   | 13 ++++-
+ .../edu/zju/eas/admin/DeliveriesTitleLeakTest.java | 60 ++++++++++++++++++++++
+ frontend/src/views/admin/Deliveries.vue            |  2 +-
+ 3 files changed, 72 insertions(+), 3 deletions(-)
+
+commit 6bb28c8fdf6698c8f091d129b75ade0c481a6d98
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:20:11 2026 -0400
+
+    fix(flow): keep transfer parties in log comment, truncating long reasons
+
+ backend/src/main/java/edu/zju/eas/service/flow/FlowEngine.java | 7 ++++---
+ backend/src/test/java/edu/zju/eas/flow/FlowRulesTest.java      | 8 ++++----
+ 2 files changed, 8 insertions(+), 7 deletions(-)
+
+commit bcf8fe81540371e9a216a08a9dcafc76b6fabc28
+Merge: 54f1195 7fe46ee
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:19:10 2026 +0800
+
+    Merge pull request #5 from spnotold/feature/fix-admin-dept-head-scope
+
+    fix(security): drop department read scope for admins acting as dept head
+
+commit 4e8cd804bdc706a64230ad4c814db152f794da5d
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:18:54 2026 -0400
+
+    chore: remove unused frontend/Dockerfile and its .dockerignore
+
+ frontend/.dockerignore |  2 --
+ frontend/Dockerfile    | 10 ----------
+ 2 files changed, 12 deletions(-)
+
+commit ddae0b4ac5a11681464cd00629cc528de249050c
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:18:54 2026 -0400
+
+    docs: fix demo video resolution, README dir tree and mobile dev notes
+
+ README.md                           | 6 +++++-
+ docs/archive/DEVELOPMENT_HANDOFF.md | 4 ++--
+ docs/demo_video.md                  | 2 +-
+ 3 files changed, 8 insertions(+), 4 deletions(-)
+
+commit 54f11957db71f2e59e4d7954e854b08fedd8cf3f
+Merge: 07d8a1a f5ba3c0
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:18:32 2026 +0800
+
+    Merge pull request #4 from spnotold/feature/fix-demo-accounts-visibility
+
+    fix(auth): show demo accounts on login page only in demo mode
+
+commit f5ba3c0d39e530aca1c579a042fe5f6247ac7868
+Merge: c4a6596 07d8a1a
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:18:13 2026 -0400
+
+    Merge remote-tracking branch 'origin/dev' into review/pr4
+
+    # Conflicts:
+    #       README.md
+
+commit faaffc94eb7bae608f5219d025ec098e0344d1c7
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:18:08 2026 -0400
+
+    fix(flow): transfer reason no longer overflows approval_log.comment
+
+    转办日志的 comment 由“由 X 转给 Y：”+原因拼接写入 approval_log.comment
+    (VARCHAR(500))，500 字合法原因会超出列宽导致 HTTP 500 与事务回滚。
+    改为 comment 只存原因，转办双方信息已完整记录在 assignee_history
+    与审计日志中。新增 500 字转办原因回归测试。
+
+ .../main/java/edu/zju/eas/service/flow/FlowEngine.java  |  4 +++-
+ .../src/test/java/edu/zju/eas/flow/FlowRulesTest.java   | 17 +++++++++++++++++
+ 2 files changed, 20 insertions(+), 1 deletion(-)
+
+commit 7fe46ee08c6b1d6a53636bc3348475789fce4939
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:18:03 2026 -0400
+
+    fix(security): drop department read scope for admins acting as dept head
+
+ .../main/java/edu/zju/eas/security/AuthInfoService.java    |  5 ++++-
+ .../test/java/edu/zju/eas/security/AccessControlTest.java  | 14 ++++++++++++++
+ 2 files changed, 18 insertions(+), 1 deletion(-)
+
+commit 07d8a1aabcf89922e6b543999bd5c4ae9ef96d74
+Merge: fa1eecb eb44f6e
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:17:37 2026 +0800
+
+    Merge pull request #3 from spnotold/feature/fix-jwt-placeholder-secret
+
+    fix(security): reject template JWT_SECRET placeholder at startup
+
+commit c4a65961ed615b35aee91a6b4d7c15bbec2f45a7
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:17:07 2026 -0400
+
+    fix(auth): show demo accounts on login page only in demo mode
+
+    Expose the demo profile flag via the public GET /public/config endpoint; Web and mobile login pages render the demo account block only when it is true (hidden if the request fails).
+
+ README.md                                          |  2 +-
+ .../edu/zju/eas/controller/PublicController.java   | 12 ++++++-
+ .../edu/zju/eas/security/PublicConfigTest.java     | 38 ++++++++++++++++++++++
+ docs/user_guide.md                                 |  2 +-
+ frontend/src/lib/api/dict.ts                       |  4 ++-
+ frontend/src/lib/types.ts                          |  5 +++
+ frontend/src/views/Login.vue                       | 15 +++++++--
+ mobile/lib/api/dict.ts                             |  4 ++-
+ mobile/lib/types.ts                                |  5 +++
+ mobile/pages/login/index.vue                       | 19 ++++++++---
+ 10 files changed, 95 insertions(+), 11 deletions(-)
+
+commit fa1eecbb925738207c581e40158c1e33bdfb22b1
+Merge: 3a9345a 30f35ed
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:16:54 2026 +0800
+
+    Merge pull request #2 from spnotold/feature/fix-number-field-precision
+
+    fix(form): 统一 NUMBER 字段未配置 precision 时的缺省精度为 4 位小数
+
+commit eb44f6e079d6529db72d2914f49a004703c0f846
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:16:50 2026 -0400
+
+    fix(security): reject template JWT_SECRET placeholder at startup
+
+    TokenService only checked length, so deployments that copied template.env unchanged kept the public placeholder secret and anyone could mint admin tokens. Now refuse values containing `change_me` (case-insensitive) at bean init with a message pointing to `openssl rand -base64 48`. template.env comment and the README deploy step remind operators to replace the placeholder. Added a unit test covering the placeholder rejection, too-short values, and a genuine random secret.
+
+ README.md                                          |  2 +-
+ .../java/edu/zju/eas/security/TokenService.java    | 21 ++++++--
+ .../TokenServicePlaceholderSecretTest.java         | 59 ++++++++++++++++++++++
+ template.env                                       |  4 +-
+ 4 files changed, 81 insertions(+), 5 deletions(-)
+
+commit 30f35edd8e679380534a0089084b2c27094629d0
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:16:47 2026 -0400
+
+    fix(form): keep unconfigured number values free of trailing zeros
+
+ frontend/src/components/FormRenderer.vue | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+commit 3a9345a0443e3d4e0781b7b160dca891ac5196c6
+Merge: bb2db72 00bdb38
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 20:15:21 2026 +0800
+
+    Merge pull request #1 from spnotold/feature/fix-mailpit-localhost
+
+    fix(compose): bind mailpit web UI to 127.0.0.1
+
+commit 80837600b0fa108bf269779b98fe5b7dd339145d
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:15:19 2026 -0400
+
+    fix(form): 统一 NUMBER 字段未配置 precision 时的缺省精度为 4 位小数
+
+    前端 formSchema 校验、数字输入组件与移动端自定义表单此前按 0 位（整数）处理，
+    与后端 BusinessValidator 缺省允许 4 位小数不一致，导致输入 0.5 被客户端拒绝。
+    设计文档未规定缺省值，以后端权威校验为准，统一前后端缺省精度为 4。
+
+ frontend/src/components/FormRenderer.vue           |  4 +--
+ .../src/components/TemplateDesigner/FieldProps.vue |  4 +--
+ frontend/src/components/TemplateDesigner/utils.ts  |  4 +--
+ frontend/src/lib/formSchema.spec.ts                | 41 ++++++++++++++++++++++
+ frontend/src/lib/formSchema.ts                     |  2 +-
+ mobile/components/CustomFormRenderer.vue           |  2 +-
+ mobile/utils/customForm.ts                         |  2 +-
+ 7 files changed, 50 insertions(+), 9 deletions(-)
+
+commit 00bdb384935e28c33ab1b2ca1385dfa40761d437
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 08:14:15 2026 -0400
+
+    fix(compose): bind mailpit web UI to 127.0.0.1
+
+    mailpit 的 Web 界面原先发布到所有网卡且无认证，同一网络内任何人都能
+    看到系统发出的邮件内容。改为只绑定本机，远程访问走 ssh -L 转发。
+    同步更新 README、用户手册、设计文档中对 8025 端口的描述。
+
+ README.md               | 2 +-
+ docker-compose.yml      | 2 +-
+ docs/design_document.md | 2 +-
+ docs/user_guide.md      | 2 +-
+ 4 files changed, 4 insertions(+), 4 deletions(-)
+
+commit bb2db7222e44ef172312da7dd7c91c34dc5901f9
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 05:46:30 2026 -0400
+
+    docs: refresh git log export
+
+ docs/git_log.txt | 66 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 66 insertions(+)
+
 commit c201a4a68db1ed49353b735f1fa3724f7f9132a2
 Merge: 8553470 cf9d05c
 Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
