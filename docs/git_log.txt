@@ -1,3 +1,25 @@
+commit aabf23f4b9b0a796165812d0731b350577353189
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-16 01:47:34 -0400
+
+    fix(deploy): issues from deployment review
+
+    - compose no longer falls back to the demo profile when SPRING_PROFILES_ACTIVE
+      is empty; demo is enabled explicitly in template.env
+    - serialize admin bootstrap with a transaction-level advisory lock so
+      concurrent first starts don't crash one instance
+    - behind a TLS-terminating proxy: nginx passes through X-Forwarded-Proto/Port
+      only when the upstream sends them, and Spring parses forwarded headers, so
+      https same-origin requests pass the CORS check
+    - backend runtime image eclipse-temurin:17-jre (multi-arch, arm64 builds);
+      health check uses curl
+
+commit d4d1f6124c758e260251150b7e35f0730bba5e5f
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   2026-10-16 01:36:35 -0400
+
+    docs: refresh git log export
+
 commit 0a577983d149c4e28144f793a1c901cf5dd8d671
 Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
 Date:   2026-10-16 01:36:27 -0400
