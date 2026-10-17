@@ -1,3 +1,865 @@
+commit 9b0e9143e961772af71a79a481e5d9f3d5fa410d
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 00:12:03 2026 -0400
+
+    docs: record web 190 / mobile 42 tests after the UI redesign
+
+ README.md           | 1 +
+ docs/test_report.md | 6 +++---
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+commit e53701c8cfb257af21de0edcd57d2588a1810843
+Merge: b0c39d1 ed519f2
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 11:33:49 2026 +0800
+
+    Merge pull request #34 from spnotold/feature/ui-auth-split
+
+    feat(web): 登录页左右分栏可拖动
+
+commit ed519f2196ac29d713f5c7324b2f8fba2f2ddfc2
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 23:33:34 2026 -0400
+
+    fix(web): put the split handle after the form in tab order
+
+ frontend/src/components/AuthShell.vue | 17 +++++++++--------
+ 1 file changed, 9 insertions(+), 8 deletions(-)
+
+commit 04be4ade7362cef24f6f9355ff490157ac18b3b6
+Merge: 86ebd15 5b6da16
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 11:32:41 2026 +0800
+
+    Merge pull request #33 from spnotold/feature/ui-auth-split-impl
+
+    feat(web): 登录页左右分栏分界线可拖动
+
+commit 5b6da161db4c8e6d547093ca9d9cd8b190eb663a
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 23:16:05 2026 -0400
+
+    feat(web): 登录页左右分栏分界线可拖动与键盘调整
+
+ frontend/src/components/AuthShell.vue | 159 +++++++++++++++++++++++++++++++++-
+ 1 file changed, 156 insertions(+), 3 deletions(-)
+
+commit a21150dcb462056203be039ccbac2bc9fc8ccf7e
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 23:13:58 2026 -0400
+
+    feat(web): 登录页分栏宽度的夹紧与记忆纯逻辑
+
+ frontend/src/components/authSplit.spec.ts | 184 ++++++++++++++++++++++++++++++
+ frontend/src/components/authSplit.ts      | 104 +++++++++++++++++
+ 2 files changed, 288 insertions(+)
+
+commit 86ebd15ac8894b0ad316067607cf103b90b7c4b8
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 23:06:48 2026 -0400
+
+    docs(ui): specify the draggable split on the login page
+
+ docs/ui_design.md | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+commit b0c39d14797279c555a2922985bf08c15581bae4
+Merge: 73722a0 fa2befa
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 11:06:00 2026 +0800
+
+    Merge pull request #32 from spnotold/fix/ui-slip-note
+
+    fix(web): 登录页示意图说明改为「审批流程」
+
+commit fa2befac706374c677b2f92141ce11cefc100d1c
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 23:05:45 2026 -0400
+
+    fix(web): label the login routing demo as 审批流程
+
+ docs/ui_design.md                        | 2 +-
+ frontend/src/components/slipDemo.spec.ts | 2 +-
+ frontend/src/components/slipDemo.ts      | 2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+
+commit 73722a04368faf639c85e769b695b061110b2732
+Merge: bddc64f 73ebfb9
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 10:32:28 2026 +0800
+
+    Merge pull request #31 from spnotold/feature/ui-login-slip-demo
+
+    feat(ui): 登录页流转演示、点阵涟漪与文案精简
+
+commit 73ebfb9301765494a068e3d7513a83810d7a5033
+Merge: c5e8843 5c19e1c
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 10:31:12 2026 +0800
+
+    Merge pull request #30 from spnotold/feature/ui-paper-ripple
+
+    feat(web): 背景格纸点击效果改为点阵涟漪
+
+commit 5c19e1c2bfce51054e9f413abdf6772f3b4f6097
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 22:21:42 2026 -0400
+
+    feat(web): replace the click ring with a dot-grid ripple
+
+    - draw the paper dots displaced by each active click ripple instead of a
+      thin ring: offset = A*sin(2pi*(r-d)/lambda)*exp(-((r-d)/sigma)^2), only
+      behind the wavefront d <= r; emphasis = |offset|/A0 drives the radius
+      (up to 1.8px) and the tint towards primary (alpha up to 0.5)
+    - final displacement per dot = cursor attraction + sum of ripple offsets;
+      emphasis = max(cursor influence, ripple emphasis)
+    - keep at most 3 ripples, drop the earliest, remove each after 1000ms
+    - per-frame dirty rect unions the cursor region with every ripple box
+      (current radius + amplitude + dot padding); rAF keeps running while
+      ripples are alive and still stops once settled
+    - no ripples under prefers-reduced-motion or touch (degraded mode keeps
+      listeners detached); ring math and tests removed
+
+ frontend/src/composables/paperMath.spec.ts     |  20 --
+ frontend/src/composables/paperMath.ts          |  21 ---
+ frontend/src/composables/usePaperField.spec.ts |  37 +++-
+ frontend/src/composables/usePaperField.ts      | 246 +++++++++++++++++++------
+ 4 files changed, 225 insertions(+), 99 deletions(-)
+
+commit 03302acded812d3917826dea43da6ee4a755faa6
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 22:20:24 2026 -0400
+
+    feat(web): add dot-ripple math for the paper background
+
+    Add rippleRadius/rippleAmplitude/rippleOffset/rippleEmphasis to
+    paperMath with constants from the design spec (0.24px/ms wavefront,
+    1000ms duration, lambda=36, sigma=48, A0=5) and vitest coverage.
+
+ frontend/src/composables/paperMath.spec.ts | 100 +++++++++++++++++++++++++++++
+ frontend/src/composables/paperMath.ts      |  61 ++++++++++++++++++
+ 2 files changed, 161 insertions(+)
+
+commit c5e8843f27afb1ff68f8c47554a8b3385a39ef55
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 22:19:24 2026 -0400
+
+    fix(ui): cut narration from subtitles and empty states
+
+ frontend/src/components/tasks/TaskListContent.vue   | 4 ++--
+ frontend/src/views/Login.vue                        | 7 +------
+ frontend/src/views/Notifications.vue                | 4 ++--
+ frontend/src/views/Stats.vue                        | 3 +--
+ frontend/src/views/applications/ApplicationList.vue | 8 ++++----
+ frontend/src/views/apply/ApplyHome.vue              | 8 +-------
+ frontend/src/views/apply/PurchaseForm.vue           | 2 +-
+ mobile/pages/task/list.vue                          | 2 +-
+ 8 files changed, 13 insertions(+), 25 deletions(-)
+
+commit e1dd5a1dbf478c52d2b53befa87e7bf751e97014
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 22:17:00 2026 -0400
+
+    docs(ui): replace the click ring with a dot-grid ripple
+
+ docs/ui_design.md | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 075179cb7db8b65790dcb3017ef594f063a9055b
+Merge: 08077f2 aba8016
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 10:16:07 2026 +0800
+
+    Merge pull request #29 from spnotold/feature/ui-login-slip-demo-impl
+
+    feat(web): 登录页流转演示动画，去掉介绍句
+
+commit aba8016cd8c702524a2e4cb7b80c9a807ea4a0b7
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 22:15:54 2026 -0400
+
+    feat(web): animate the routing demo on the login page and drop the intro line
+
+ docs/ui_design.md                        |   2 +-
+ frontend/src/components/AuthShell.vue    |  58 +-------
+ frontend/src/components/SlipDemo.vue     | 243 +++++++++++++++++++++++++++++++
+ frontend/src/components/slipDemo.spec.ts |  96 ++++++++++++
+ frontend/src/components/slipDemo.ts      | 105 +++++++++++++
+ 5 files changed, 448 insertions(+), 56 deletions(-)
+
+commit 08077f2a62e73a3d3add3e12414918bb1d541b9f
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 22:10:33 2026 -0400
+
+    fix(mobile): drop the slogan line under the login title
+
+ mobile/pages/login/index.vue | 8 --------
+ 1 file changed, 8 deletions(-)
+
+commit d56653c76754563b5866706e46be916f20e17f78
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 22:05:06 2026 -0400
+
+    docs(ui): specify the animated routing demo on the login page
+
+ docs/ui_design.md | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+commit bddc64fbf949ae31634ee2d37669715df9de593d
+Merge: 15e08b6 d449a66
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 09:52:57 2026 +0800
+
+    Merge pull request #28 from spnotold/feature/ui-redesign
+
+    feat(ui): 前端与移动端界面重设计「流转单」
+
+commit d449a661ce3c23bf820c1fa4ae144a0b38b9ecca
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:51:22 2026 -0400
+
+    fix(mobile): reuse the in-flight home load when onLoad and onShow fire together
+
+ mobile/pages/home/index.vue | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+commit 18093e607fb953b0e6b14a8c14b8df885f943858
+Merge: 9f8716f ec483eb
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 09:51:07 2026 +0800
+
+    Merge pull request #27 from spnotold/fix/ui-mobile-home-sections
+
+    fix(mobile): 首页区域独立请求与错误隔离，避免待办失败阻断工作台
+
+commit ec483eb415114eedaa046ff44f2f4adb2be1e7e3
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:48:58 2026 -0400
+
+    fix(mobile): isolate home sections to prevent pending failures blocking dashboard
+
+ mobile/pages/home/homeData.ts  | 157 ++++++++++++++++++++++++++++++++++++++
+ mobile/pages/home/index.vue    | 154 ++++++++++++++++++++++++-------------
+ mobile/tests/homeData.test.mjs | 168 +++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 426 insertions(+), 53 deletions(-)
+
+commit 9f8716fc1ccfbc9937f997406a98fe658bf6b74c
+Merge: 38204ca 5f28ba8
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 09:48:02 2026 +0800
+
+    Merge pull request #26 from spnotold/fix/ui-paperfield
+
+    fix(web): 修复格纸画布自适应与点击判定
+
+commit 38204ca1bafb4a1d0cd85887cc2501c45936c26b
+Merge: 01a1ac0 e8fdd9f
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 09:46:50 2026 +0800
+
+    Merge pull request #24 from spnotold/fix/ui-slide-confirm
+
+    fix(mobile): 滑动同意不因 touchcancel 误提交，H5 支持鼠标与键盘确认
+
+commit 5f28ba8deae6602e7f2a2ed1a6ca9abf17f74911
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:46:24 2026 -0400
+
+    fix(web): keep paper field responsive and sharp
+
+ frontend/src/components/PaperField.vue         |   4 +
+ frontend/src/composables/usePaperField.spec.ts |  71 +++++++++++++-
+ frontend/src/composables/usePaperField.ts      | 125 ++++++++++++++++++++++---
+ 3 files changed, 184 insertions(+), 16 deletions(-)
+
+commit 01a1ac09de8e3eeb8ed583223e3aca53874226a6
+Merge: 9ada91e 9d1ff42
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 09:46:07 2026 +0800
+
+    Merge pull request #25 from spnotold/fix/ui-web-list-polish
+
+    fix(web): 列表状态圆点颜色与 1280 宽度下的列宽
+
+commit 9d1ff42c5fce9a706a4b0504eb8dd2cc668bd462
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:45:51 2026 -0400
+
+    fix(web): color task status dots by state and fit main lists at 1280px
+
+ frontend/src/components/tasks/TaskListContent.vue  | 39 +++++++++---------
+ frontend/src/components/tasks/dotStatus.spec.ts    | 47 ++++++++++++++++++++++
+ .../src/views/applications/ApplicationList.vue     | 17 ++++----
+ 3 files changed, 76 insertions(+), 27 deletions(-)
+
+commit e8fdd9fc019c86b7487ffe2afa3abf2ec0e81b9f
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:44:41 2026 -0400
+
+    fix(mobile): 滑动同意不因 touchcancel 误提交，H5 支持鼠标与键盘确认
+
+    - 手势判定抽到 utils/slideGesture 纯状态机：只有正常抬起且位置 ≥ 90% 才确认，touchcancel / 窗口失焦一律回弹
+    - H5 支持鼠标拖动（全局 mousemove/mouseup 在结束和卸载时移除）；滑块可 Tab 聚焦，Enter / 空格两次确认，Esc、失焦或 4 秒超时取消待确认
+    - H5 滑块带 role="slider" 与 aria 属性；小程序端仍是纯触摸滑动
+    - touchend 阻止默认行为，避免点按后补发的鼠标事件重复触发
+
+ mobile/components/SlideConfirm.vue | 192 ++++++++++++++++++++++++++++---------
+ mobile/tests/slideGesture.test.mjs | 101 +++++++++++++++++++
+ mobile/utils/slideGesture.ts       |  79 +++++++++++++++
+ 3 files changed, 328 insertions(+), 44 deletions(-)
+
+commit 9ada91e7d686629a5e41b60514803e6be0d77732
+Merge: 044af79 05ef277
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 09:42:39 2026 +0800
+
+    Merge pull request #23 from spnotold/fix/ui-applist-actions
+
+    fix(mobile): 申请列表左滑操作权限改为按需加载
+
+commit 05ef277d849f456f79850ffab723580473c37b7e
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:41:50 2026 -0400
+
+    fix(mobile): 申请列表左滑操作权限改为按需加载
+
+    列表数据不再等待逐条详情请求；左滑某条时才读取详情中的 allowedActions，加载中显示占位、失败显示重试，结果按（id + 版本 + 状态）缓存，列表刷新后失效，晚到的旧响应丢弃。
+
+ mobile/components/SwipeCell.vue            |  29 ++++++--
+ mobile/composables/useActionPermissions.ts |  51 +++++++++++++
+ mobile/pages/app/list.vue                  |  39 +++++-----
+ mobile/tests/actionPermissions.test.mjs    | 110 +++++++++++++++++++++++++++++
+ 4 files changed, 206 insertions(+), 23 deletions(-)
+
+commit 044af79dd7b7cfe88b14aea750fc077eb0685928
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:26:39 2026 -0400
+
+    fix(web): keep template designer issue locating and node-limit warning intact
+
+ frontend/src/components/TemplateDesigner/index.vue | 76 +++++++++++++++++-----
+ 1 file changed, 58 insertions(+), 18 deletions(-)
+
+commit 09eb072a3f0eeffd0d82c1602c08dd702426f24c
+Merge: cea9ca1 609d0f4
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 09:25:54 2026 +0800
+
+    Merge pull request #22 from spnotold/feature/ui-web-lists
+
+    feat(web): 完成 Web 端列表页、通知、统计与管理后台改造 (W3)
+
+commit 609d0f47bb142ceec5497db32d0cfa2cd30c435f
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:23:05 2026 -0400
+
+    fix(web): allow nullable path in template designer locate
+
+ frontend/src/components/TemplateDesigner/index.vue | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+commit cea9ca165dae6f915d5820679d5f5f7493a6fd4c
+Merge: 5c88233 ab8b377
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 09:21:12 2026 +0800
+
+    Merge pull request #21 from spnotold/feature/ui-web-detail
+
+    feat(web): 申请详情「单据」改造（W2）及评审修复
+
+commit ab8b377480630511d475feb09cf2d82733c7c487
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:19:34 2026 -0400
+
+    fix(web): 上传区拖放、表单焦点环与报价表宽度
+
+    - 带文件的拖放一律 preventDefault，只读 / 禁用 / 已满时 dropEffect 为 none，
+      避免浏览器直接打开文件离开页面
+    - 拖入高亮时提示文字改用 ink-2
+    - 表单分节的 el-card__body 改为 overflow: visible，不再裁掉按钮焦点环
+    - 报价单列最小宽度 230 → 218，1280 宽度下报价表不再横向溢出
+
+ frontend/src/components/AttachmentUploader.vue | 18 ++++++++++++------
+ frontend/src/components/QuoteTable.vue         |  2 +-
+ frontend/src/views/apply/FormShell.vue         |  2 ++
+ 3 files changed, 15 insertions(+), 7 deletions(-)
+
+commit e9da9c77017856ee26144a6b2a1c8b6225c1a87b
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:19:34 2026 -0400
+
+    fix(web): 落章标记在提交发起时登记，提交中暂停自动刷新
+
+    - ApprovePanel 新增 submit 事件，带待办 id 与本次提交结果的 Promise；
+      请求参数与幂等键不变
+    - 详情页按（申请 id、待办 id）快照登记落章标记：submitting → ready → 消费，
+      不依赖审批面板存活；提交进行中推送触发的刷新延后到结束后合并执行
+    - Stamp 在播完、animationcancel、中途卸载、减弱动效时都消费一次；
+      刷新后找不到这枚章或内容清空时清掉标记，避免之后重复播放
+    - 详情页提示条与操作栏标记为 surface，点击空白不触发背景格纸的环
+
+ frontend/src/components/ApprovePanel.vue           |  8 ++-
+ frontend/src/components/slip/Stamp.vue             | 28 +++++++-
+ .../src/views/applications/ApplicationDetail.vue   | 81 +++++++++++++++++-----
+ 3 files changed, 96 insertions(+), 21 deletions(-)
+
+commit 9018ea9d9ba7bbe4666340598c7da5464b10794b
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:19:34 2026 -0400
+
+    fix(web): 签批联动分开记录鼠标与焦点，意见浮层纳入悬停范围
+
+    - hover.ts 分别记录 pointer 与 focus，有效值为 pointer ?? focus；
+      鼠标离开有 120ms 宽限，从格子移到意见浮层不会关闭
+    - 内容卸载或节点消失时 release 掉残留的悬停 / 焦点
+    - 当前格与联动格（primary-tint / paper 底）上的辅助文字改用 ink-2，
+      对比度达到 4.5:1
+
+ frontend/src/components/FlowTimeline.vue      | 27 ++++++++--
+ frontend/src/components/slip/SignatureBar.vue | 39 ++++++++++----
+ frontend/src/components/slip/hover.spec.ts    | 57 ++++++++++++++++++++
+ frontend/src/components/slip/hover.ts         | 75 ++++++++++++++++++++-------
+ 4 files changed, 165 insertions(+), 33 deletions(-)
+
+commit 9f8ff8f95aea535cde5d608841a9cfa9c445c8d0
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:15:08 2026 -0400
+
+    feat(web): add drag reorder and drop target highlight in template designer
+
+ .../components/TemplateDesigner/FieldLibrary.vue   |  16 ++-
+ .../src/components/TemplateDesigner/FormCanvas.vue | 103 ++++++++++++++++++-
+ .../src/components/TemplateDesigner/NodeList.vue   |  58 ++++++++++-
+ frontend/src/components/TemplateDesigner/index.vue | 110 +++++++++------------
+ frontend/src/views/Notifications.vue               |   9 +-
+ 5 files changed, 220 insertions(+), 76 deletions(-)
+
+commit a7bcbf972c2005bdcd819d06d45b7a6a3209f135
+Merge: d95bbf8 5c88233
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:05:28 2026 -0400
+
+    Merge remote-tracking branch 'origin/feature/ui-redesign' into feature/ui-web-lists
+
+commit d95bbf8761de493bc55b9c30f2472dc6da8ce4be
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:05:18 2026 -0400
+
+    feat(web): polish stats chart and admin status styling
+
+ frontend/src/components/StatsChart.vue             |  7 ++++---
+ frontend/src/components/TemplateDesigner/index.vue |  6 +++++-
+ frontend/src/components/admin/admin.css            | 22 ++++++++++++++++++++++
+ frontend/src/views/Stats.vue                       |  2 +-
+ frontend/src/views/admin/Deliveries.vue            |  2 +-
+ frontend/src/views/admin/ExpenseTypes.vue          |  2 +-
+ frontend/src/views/admin/Grants.vue                |  2 +-
+ frontend/src/views/admin/TaskMonitor.vue           |  2 +-
+ frontend/src/views/admin/TemplateDesign.vue        |  7 ++++++-
+ frontend/src/views/admin/Users.vue                 |  2 +-
+ 10 files changed, 43 insertions(+), 11 deletions(-)
+
+commit 7d9625ab7c632720e9bae4e6f0879e322cf4807e
+Merge: 6ce984c 5c88233
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:04:54 2026 -0400
+
+    Merge remote-tracking branch 'origin/feature/ui-redesign' into feature/ui-web-detail
+
+    # Conflicts:
+    #       frontend/src/styles/main.css
+
+commit 5c882334084a89729db15ff81034db415cc01895
+Merge: be057ec e68a3a3
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 04:55:56 2026 +0800
+
+    Merge pull request #20 from spnotold/feature/ui-mobile-detail
+
+    feat(mobile): 单据详情、滑动同意、底部面板与申请表单重绘 (M2)
+
+commit e68a3a30f718c3f83b3882c68b8b18a24bc6a359
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 16:54:02 2026 -0400
+
+    feat(mobile): 重绘申请表单与附件选择
+
+    - 分组小标题 + 白底分组，输入框纸色底，聚焦主色边框，错误态 danger-tint
+    - 附件项增加按压态，长按附件可删除（保留原删除入口）
+    - MoneyInput、FormItem、CustomFormRenderer 与各申请页改用 token
+
+ mobile/components/AttachmentPicker.vue   | 117 +++++---
+ mobile/components/CustomFormRenderer.vue |  47 +++-
+ mobile/components/FormItem.vue           |  21 ++
+ mobile/components/MoneyInput.vue         |  64 +++--
+ mobile/pages/apply/custom.vue            |  65 ++++-
+ mobile/pages/apply/expense.vue           | 267 +++++++++++++++---
+ mobile/pages/apply/index.vue             | 110 +++++---
+ mobile/pages/apply/purchase.vue          | 452 +++++++++++++++++++++++++++----
+ mobile/pages/apply/travel.vue            | 103 +++++--
+ mobile/styles/form.css                   | 120 ++++++++
+ 10 files changed, 1148 insertions(+), 218 deletions(-)
+
+commit 6901ab1bbc03a0f8105b4c261b9aa79f68b1712f
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 16:54:02 2026 -0400
+
+    feat(mobile): 滑动同意与底部面板下拉关闭
+
+    - 新增 SlideConfirm：拖动跟手，≥90% 松手触发，否则回弹；单点提示，成功短振动
+    - ApproveSheet 的同意改为滑动确认，驳回仍需填写理由
+    - BottomSheet 增加拖动条，下拉 >120rpx 或快速下划关闭，否则回弹
+    - 同意 / 驳回后签批栏当前格落章（只播一次）
+
+ mobile/components/ApproveSheet.vue |  75 +++++++++----
+ mobile/components/BottomSheet.vue  | 169 +++++++++++++++++++++++++---
+ mobile/components/SlideConfirm.vue | 219 +++++++++++++++++++++++++++++++++++++
+ mobile/pages/task/handle.vue       |  11 +-
+ 4 files changed, 433 insertions(+), 41 deletions(-)
+
+commit 78c3cef62cfa2ec900e35d3af2a5a2f128a5bb47
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 16:54:02 2026 -0400
+
+    feat(mobile): 重绘单据头、签批栏与详情字段区
+
+    - 单据头：宋体标题、长按单号复制、终态显示倾斜的章
+    - 新增签批栏 SignatureBar（横滑格子，点击展开节点审批意见）与 Stamp 章组件
+    - 字段区改为两列 kv + 细线分隔，无票明细用 warning-tint 底
+    - 流转时间线、关联单卡片、步骤条改用设计 token
+    - 「批准」统一为「同意」
+
+ mobile/components/FlowTimeline.vue          | 178 ++++++++++++-----
+ mobile/components/LinkedAppCard.vue         |  84 ++++++--
+ mobile/components/SignatureBar.vue          | 296 ++++++++++++++++++++++++++++
+ mobile/components/Stamp.vue                 |  98 +++++++++
+ mobile/components/StepBar.vue               |  35 ++--
+ mobile/components/detail/AppDetailBody.vue  |  28 ++-
+ mobile/components/detail/AppHeader.vue      | 228 +++++++++++++++------
+ mobile/components/detail/CustomDetail.vue   |   8 +-
+ mobile/components/detail/ExpenseDetail.vue  |  88 ++++++---
+ mobile/components/detail/LogList.vue        | 107 +++++++---
+ mobile/components/detail/PurchaseDetail.vue | 157 +++++++++------
+ mobile/components/detail/TravelDetail.vue   |  38 ++--
+ mobile/components/detail/fields.css         | 185 +++++++++++++++++
+ mobile/pages/app/detail.vue                 |  11 +-
+ mobile/utils/labels.ts                      |   2 +-
+ 15 files changed, 1267 insertions(+), 276 deletions(-)
+
+commit bb7c58fc94ca87157d7e8a1d3a0d9f4bfe196f0a
+Merge: 2dc34ee be057ec
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 16:46:24 2026 -0400
+
+    Merge remote-tracking branch 'origin/feature/ui-redesign' into feature/ui-web-lists
+
+commit 2dc34ee30a85db570eb32ad414efac6ed5c353d8
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 16:46:24 2026 -0400
+
+    fix(web): harden list and admin interactions
+
+ frontend/src/components/TemplateDesigner/ConditionEditor.vue |  2 +-
+ frontend/src/components/TemplateDesigner/FieldLibrary.vue    |  2 +-
+ frontend/src/components/TemplateDesigner/NodeList.vue        |  2 +-
+ frontend/src/components/tasks/TaskListContent.vue            |  2 +-
+ frontend/src/composables/useRowNavigation.ts                 |  3 ++-
+ frontend/src/views/Notifications.vue                         | 12 +++++++++---
+ frontend/src/views/admin/Roles.vue                           |  6 +++---
+ frontend/src/views/admin/Users.vue                           |  2 +-
+ 8 files changed, 19 insertions(+), 12 deletions(-)
+
+commit f35eac654ac77edba01e7bfe3fef58bbb32d1a0b
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 16:45:50 2026 -0400
+
+    feat(web): unify admin management surfaces
+
+ .../TemplateDesigner/ConditionEditor.vue           |  2 +-
+ .../components/TemplateDesigner/FieldLibrary.vue   |  6 +-
+ .../src/components/TemplateDesigner/FieldProps.vue |  3 +-
+ .../src/components/TemplateDesigner/FormCanvas.vue | 15 +++--
+ .../src/components/TemplateDesigner/NodeEditor.vue |  4 +-
+ .../src/components/TemplateDesigner/NodeList.vue   | 15 +++--
+ frontend/src/components/TemplateDesigner/index.vue | 15 +++--
+ frontend/src/components/admin/admin.css            | 71 ++++++++++++++++++++++
+ frontend/src/views/admin/AuditLogs.vue             | 18 +++---
+ frontend/src/views/admin/Deliveries.vue            | 11 ++--
+ frontend/src/views/admin/Departments.vue           | 14 +++--
+ frontend/src/views/admin/ExpenseTypes.vue          | 11 ++--
+ frontend/src/views/admin/Grants.vue                | 17 +++---
+ frontend/src/views/admin/Registrations.vue         |  7 ++-
+ frontend/src/views/admin/Roles.vue                 | 10 +--
+ frontend/src/views/admin/SysConfig.vue             |  5 +-
+ frontend/src/views/admin/TaskMonitor.vue           | 15 ++---
+ frontend/src/views/admin/TemplateDesign.vue        | 13 ++--
+ frontend/src/views/admin/Templates.vue             |  9 +--
+ frontend/src/views/admin/Users.vue                 | 21 ++++---
+ 20 files changed, 189 insertions(+), 93 deletions(-)
+
+commit be057ecf69a695568fd4ae26b8bbb887f4e697d1
+Merge: e1ca974 6684349
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 04:44:05 2026 +0800
+
+    Merge pull request #18 from spnotold/feature/ui-mobile-lists
+
+    feat(mobile): 统一移动端主题并完善首页与列表手势
+
+commit e1ca9744564d6a13628040863568b750c01ab814
+Merge: 6769966 e9b8ff4
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 04:43:25 2026 +0800
+
+    Merge pull request #19 from spnotold/feature/ui-web-paperfield
+
+    feat(web): 背景「格纸」鼠标交互与点阵渲染 (W4)
+
+commit e9b8ff4015ace174e09533d730af360f611adad1
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:50:04 2026 -0400
+
+    feat(web): 实现背景「格纸」鼠标交互与离屏点阵渲染 (W4)
+
+ frontend/src/components/AuthShell.vue          |  14 +
+ frontend/src/components/PaperField.vue         |  49 ++
+ frontend/src/composables/paperMath.spec.ts     | 146 ++++++
+ frontend/src/composables/paperMath.ts          | 144 ++++++
+ frontend/src/composables/usePaperField.spec.ts |  85 ++++
+ frontend/src/composables/usePaperField.ts      | 605 +++++++++++++++++++++++++
+ frontend/src/views/Layout.vue                  |  18 +-
+ 7 files changed, 1060 insertions(+), 1 deletion(-)
+
+commit 668434987599b0676c9101f5e3a8625e53d27e29
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:35:06 2026 -0400
+
+    fix(mobile): proxy H5 development API requests
+
+ mobile/vite.config.ts | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+commit eb56325fe53cad502e4700b9cfc6facf103135c7
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:35:06 2026 -0400
+
+    feat(mobile): add swipe actions and list tab gestures
+
+ mobile/App.vue                     |   4 +-
+ mobile/components/AppCard.vue      |   9 +-
+ mobile/components/EmptyState.vue   |   2 +-
+ mobile/components/SwipeCell.vue    |  79 ++++++++++++++++
+ mobile/components/UChart.vue       |  29 +++++-
+ mobile/composables/useSwipeTabs.ts |  49 ++++++++++
+ mobile/pages/app/list.vue          | 154 ++++++++++++++++++++++--------
+ mobile/pages/home/index.vue        | 187 +++++++++----------------------------
+ mobile/pages/notice/list.vue       |  58 ++++++++----
+ mobile/pages/task/list.vue         |  84 +++++++++--------
+ 10 files changed, 406 insertions(+), 249 deletions(-)
+
+commit d16a0a78d13315c801003a58839ba26ec310ff82
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:31:07 2026 -0400
+
+    feat(mobile): restyle account pages and statistical charts
+
+ mobile/components/UChart.vue    |  93 ++++++--
+ mobile/pages/login/index.vue    | 279 +++++++++++++++++-----
+ mobile/pages/me/index.vue       | 145 ++++++++----
+ mobile/pages/me/password.vue    | 143 ++++++++++--
+ mobile/pages/register/index.vue | 252 +++++++++++++++++---
+ mobile/pages/stats/index.vue    | 498 ++++++++++++++++++++++++++++++++--------
+ 6 files changed, 1156 insertions(+), 254 deletions(-)
+
+commit 149b368d57c4fc6c3b8b34f5f0f3bdb6ce6100bb
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:30:24 2026 -0400
+
+    feat(web): apply routing-slip chart palette and hover states
+
+ frontend/src/components/StatsChart.vue            |  47 +++++
+ frontend/src/components/tasks/TaskListContent.vue |   4 +-
+ frontend/src/views/Stats.vue                      | 203 +++++++++++++++-------
+ 3 files changed, 188 insertions(+), 66 deletions(-)
+
+commit 67699664a6ffad8f0da7c522ad83d8085809999b
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:28:47 2026 -0400
+
+    docs(ui): specify the pointer-reactive grid-paper background
+
+ docs/ui_design.md | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+commit b161c2c832ac4d64632db8abedbcb31cfbd7460b
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:27:42 2026 -0400
+
+    feat(mobile): apply paper theme and redraw tab bar icons
+
+ mobile/App.vue                         | 208 ++++++++++++++++++++-------------
+ mobile/components/AdminNotice.vue      |   4 +-
+ mobile/components/EmptyState.vue       |   4 +-
+ mobile/components/StatusTag.vue        |  39 ++++---
+ mobile/pages.json                      |  12 +-
+ mobile/static/tabbar/apply-active.png  | Bin 522 -> 1308 bytes
+ mobile/static/tabbar/apply.png         | Bin 522 -> 1307 bytes
+ mobile/static/tabbar/home-active.png   | Bin 610 -> 1592 bytes
+ mobile/static/tabbar/home.png          | Bin 609 -> 1593 bytes
+ mobile/static/tabbar/me-active.png     | Bin 725 -> 1972 bytes
+ mobile/static/tabbar/me.png            | Bin 723 -> 1972 bytes
+ mobile/static/tabbar/notice-active.png | Bin 614 -> 1806 bytes
+ mobile/static/tabbar/notice.png        | Bin 613 -> 1816 bytes
+ mobile/static/tabbar/task-active.png   | Bin 595 -> 1572 bytes
+ mobile/static/tabbar/task.png          | Bin 594 -> 1573 bytes
+ 15 files changed, 156 insertions(+), 111 deletions(-)
+
+commit ee1eb010cf502de5f4378bf8eaae1c0b2ddeed3b
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:26:00 2026 -0400
+
+    feat(web): unify list rows and notification interactions
+
+ frontend/src/components/tasks/TaskListContent.vue  |  62 +++++++---
+ frontend/src/composables/useRowNavigation.ts       | 105 ++++++++++++++++
+ frontend/src/styles/listRows.css                   | 109 +++++++++++++++++
+ frontend/src/views/Notifications.vue               | 132 +++++++++++++++++----
+ .../src/views/applications/ApplicationList.vue     | 113 ++++++++++++------
+ 5 files changed, 442 insertions(+), 79 deletions(-)
+
+commit 3a726e2035a0009cfcd693d05ec35829970c0275
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:21:37 2026 -0400
+
+    fix(web): raise sidebar group title contrast on paper-deep
+
+ frontend/src/views/Layout.vue | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 6ce984c08ab0ab39669dff08fbf9666d631d428e
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:21:30 2026 -0400
+
+    feat(web): slip-style application forms, quiet template list and drag-and-drop uploads
+
+ frontend/src/components/AmountInput.vue        |   1 +
+ frontend/src/components/AttachmentUploader.vue | 105 +++++++++--
+ frontend/src/components/FormRenderer.vue       |   6 +-
+ frontend/src/components/UserPicker.vue         |  11 +-
+ frontend/src/views/apply/ApplyHome.vue         | 224 ++++++++++++++---------
+ frontend/src/views/apply/CustomForm.vue        |  11 +-
+ frontend/src/views/apply/ExpenseForm.vue       |  16 +-
+ frontend/src/views/apply/FormShell.vue         | 235 ++++++++++++++++++++-----
+ frontend/src/views/apply/PurchaseForm.vue      |   3 +-
+ frontend/src/views/apply/TravelForm.vue        |   3 +-
+ 10 files changed, 458 insertions(+), 157 deletions(-)
+
+commit f99a309a81f35d54c24b81a5ad162f9c83a87931
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:21:30 2026 -0400
+
+    style(web): align detail field area and item tables with design tokens
+
+ frontend/src/components/ExpenseItemTable.vue       |  11 +-
+ frontend/src/components/FilePreviewDialog.vue      |   2 +
+ frontend/src/components/ItemTable.vue              |  14 ++-
+ frontend/src/components/JsonDiff.vue               |  25 ++--
+ frontend/src/components/QuoteTable.vue             |   9 +-
+ .../applications/ApplicationBusiness.vue           | 133 +++++++++++----------
+ .../applications/LinkedApplicationCard.vue         |  48 +++++---
+ frontend/src/styles/main.css                       |   2 +-
+ 8 files changed, 137 insertions(+), 107 deletions(-)
+
+commit 7b8af1d59418c9c59685ffb966792c7155c195fb
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:21:30 2026 -0400
+
+    feat(web): render application detail as a routing slip with signature bar and stamps
+
+    - slip header with copyable number, serif title and tilted terminal stamp
+    - signature bar cells per flow node, hover/focus linked with the flow timeline and log
+    - stamp drops once in the cell the current user just approved or rejected
+    - approve panel wording: 同意 / 已同意, reject as secondary outline
+
+ frontend/src/components/ApprovePanel.vue           |  23 +-
+ frontend/src/components/FlowTimeline.vue           | 193 ++++++++----
+ frontend/src/components/slip/SignatureBar.vue      | 345 +++++++++++++++++++++
+ frontend/src/components/slip/SlipField.vue         |  38 +++
+ frontend/src/components/slip/SlipFields.vue        |  26 ++
+ frontend/src/components/slip/SlipHeader.vue        | 157 ++++++++++
+ frontend/src/components/slip/SlipSection.vue       |  34 ++
+ frontend/src/components/slip/Stamp.vue             |  69 +++++
+ frontend/src/components/slip/hover.ts              |  46 +++
+ .../src/views/applications/ApplicationDetail.vue   | 172 ++++++----
+ 10 files changed, 983 insertions(+), 120 deletions(-)
+
+commit 0e6e99c98e10243ba0a01dbdfb0a50a5ff76b51b
+Merge: 1659978 d5ff11c
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Sat Oct 17 00:21:28 2026 +0800
+
+    Merge pull request #17 from spnotold/feature/ui-web-shell
+
+    feat(web): 外壳、登录注册与工作台重设计（W1）
+
+commit d5ff11cd72f38b618edbfa5a555c8c0e0a22247c
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:18:17 2026 -0400
+
+    feat(web): 重做外壳、登录注册与工作台视觉和交互
+
+    - 侧边栏夹板底色、选中项白底加左侧竖线，品牌标记改描边方块，顶栏 52px
+    - main.css：卡片无阴影线框、表格表头与悬停底色、按钮按下下沉、统一焦点框、.row-actions
+    - StatusTag 改为圆点加文字，新增 variant=box 描边小框
+    - 登录、注册改左右分栏（新增 AuthShell），演示账号整行可点
+    - 工作台改单面板分节，直接列出前 5 条待办，状态条、发起入口、通知未读圆点
+    - 通知铃铛角标与弹层、404、403、个人信息按 token 调整
+
+ frontend/src/components/AuthShell.vue  | 164 ++++++
+ frontend/src/components/ListEmpty.vue  |  18 +-
+ frontend/src/components/NoticeBell.vue | 137 +++--
+ frontend/src/components/StatusTag.vue  | 111 +++-
+ frontend/src/styles/main.css           | 160 ++++--
+ frontend/src/views/Forbidden.vue       |  22 +-
+ frontend/src/views/Layout.vue          | 142 ++++--
+ frontend/src/views/Login.vue           | 246 +++++----
+ frontend/src/views/NotFound.vue        |  22 +-
+ frontend/src/views/Profile.vue         |  10 +-
+ frontend/src/views/Register.vue        | 353 ++++++-------
+ frontend/src/views/Workbench.vue       | 900 ++++++++++++++++++++-------------
+ 12 files changed, 1453 insertions(+), 832 deletions(-)
+
+commit 1659978cdc36eecda68f994d5cc1fcf8ae4ba28e
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 12:06:05 2026 -0400
+
+    feat(ui): add routing-slip design spec and shared design tokens
+
+ docs/ui_design.md              | 146 ++++++++++++++++++++++++++++++++++++++
+ frontend/src/main.ts           |   1 +
+ frontend/src/styles/tokens.css | 156 +++++++++++++++++++++++++++++++++++++++++
+ mobile/App.vue                 |   2 +
+ mobile/styles/tokens.css       |  66 +++++++++++++++++
+ 5 files changed, 371 insertions(+)
+
+commit 15e08b62b31658515636d59e3255406717e6a8ab
+Merge: 3de22d0 7888569
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 21:02:59 2026 +0800
+
+    Merge pull request #16 from spnotold/feature/docs-sync-test-counts-2
+
+    docs: record 84 backend tests after the follow-up fixes
+
+commit 7888569e0c198311f9b755c32150bd7ae1df442a
+Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
+Date:   Fri Oct 16 09:02:42 2026 -0400
+
+    docs: refresh git log export
+
+ docs/git_log.txt | 123 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 123 insertions(+)
+
 commit 7ea43d9c6639dd39a5ef8f80ead49e9fb4e6609b
 Author: Yuhang Li <207801918+spnotold@users.noreply.github.com>
 Date:   Fri Oct 16 09:02:42 2026 -0400
