@@ -12,19 +12,30 @@ export function usePagedList<T>(fetcher: (page: number, size: number) => Promise
   const loaded = ref(false)
   const failed = ref(false)
   let seq = 0
+  let requestedPage = 1
 
   async function fetchPage(target: number, replace: boolean): Promise<void> {
     const my = ++seq
+    requestedPage = target
     loading.value = true
     failed.value = false
     try {
-      const r = await fetcher(target, size)
-      if (my !== seq) return // 已有更新的请求
-      items.value = replace ? r.records : [...items.value, ...r.records]
-      page.value = r.page || target
-      total.value = r.total
-      finished.value = items.value.length >= r.total || r.records.length < size
-      loaded.value = true
+      // 通知刷新保留已加载（含正在加载）的页数；服务端单次最多返回 100 条。
+      const limit = target * size
+      const batch = replace ? Math.min(limit, 100) : size
+      let rows: T[] = replace ? [] : items.value
+      for (let p = replace ? 1 : target; ; p++) {
+        const r = await fetcher(p, batch)
+        if (my !== seq) return // 已有更新的请求
+        rows = rows.concat(r.records)
+        if (rows.length < limit && rows.length < r.total && r.records.length === batch) continue
+        items.value = rows.slice(0, limit)
+        page.value = requestedPage = Math.max(1, Math.ceil(items.value.length / size))
+        total.value = r.total
+        finished.value = items.value.length >= r.total
+        loaded.value = true
+        break
+      }
     } catch (e) {
       if (my !== seq) return
       failed.value = true
@@ -41,6 +52,10 @@ export function usePagedList<T>(fetcher: (page: number, size: number) => Promise
     uni.stopPullDownRefresh()
   }
 
+  function refresh(): Promise<void> {
+    return fetchPage(requestedPage, true)
+  }
+
   async function loadMore(): Promise<void> {
     if (loading.value || finished.value) return
     await fetchPage(page.value + 1, false)
@@ -49,5 +64,5 @@ export function usePagedList<T>(fetcher: (page: number, size: number) => Promise
   /** 供 uni-load-more 使用 */
   const moreStatus = computed(() => (loading.value ? 'loading' : finished.value ? 'noMore' : 'more'))
 
-  return { items, page, total, loading, finished, loaded, failed, reload, loadMore, moreStatus }
+  return { items, page, total, loading, finished, loaded, failed, reload, refresh, loadMore, moreStatus }
 }

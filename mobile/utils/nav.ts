@@ -88,5 +88,8 @@ export function openLink(n: { applicationId: number | null; linkPath: string | n
   }
   if (p.startsWith('/profile')) {
     uni.switchTab({ url: '/pages/me/index' })
+    return
   }
+  // 注册审核等系统消息没有关联申请，回到消息列表。
+  uni.switchTab({ url: '/pages/notice/list' })
 }

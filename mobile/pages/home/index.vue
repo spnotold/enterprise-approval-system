@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // 工作台：待办数、我的申请状态、最近通知、发起申请
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, reactive, ref, toRefs } from 'vue'
-import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import { onHide, onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
 import type { NotificationItem, TemplateOption } from '@/lib/types'
 import AdminNotice from '@/components/AdminNotice.vue'
 import { auth, requireLogin } from '@/stores/auth'
-import { notice } from '@/stores/notice'
+import { NOTICE_EVENT, notice } from '@/stores/notice'
 import { applyIllustrationUrl } from '@/utils/applyIllustration'
 import { APP_STATUS_LABEL, APP_STATUS_ORDER, APP_TYPE_LABEL } from '@/utils/labels'
 import { go, goAppList, goForm, goTaskHandle, openLink } from '@/utils/nav'
@@ -77,13 +78,27 @@ const permissions = computed(() => ({
 
 // onLoad 与 onShow 首次进入会同时触发：进行中的加载复用同一个 Promise，避免重复请求
 let inflight: Promise<void> | null = null
-function loadAll(): Promise<void> {
+let visible = true
+let refreshQueued = false
+function loadAll(includeTemplates = true): Promise<void> {
   if (!inflight) {
-    inflight = loadAllSections(apis, state, permissions.value).finally(() => {
+    const sources = includeTemplates ? apis : { ...apis, fetchTemplates: undefined }
+    inflight = loadAllSections(sources, state, permissions.value).finally(() => {
       inflight = null
+      if (refreshQueued) {
+        refreshQueued = false
+        onNotice()
+      }
     })
   }
   return inflight
+}
+
+// 加载过程中收到一批通知，只在旧请求结束后补刷一次，不重复获取模板。
+function onNotice(): void {
+  if (!visible || !ready.value) return
+  if (inflight) refreshQueued = true
+  else void loadAll(false)
 }
 
 function retryPending(): void {
@@ -103,12 +118,19 @@ function retryNotices(): void {
 }
 
 onLoad(async () => {
+  uni.$on(NOTICE_EVENT, onNotice)
   if (!(await requireLogin())) return
   ready.value = true
   await loadAll()
 })
 
+onHide(() => { visible = false })
+onUnload(() => {
+  visible = false
+  uni.$off(NOTICE_EVENT, onNotice)
+})
 onShow(() => {
+  visible = true
   notice.applyBadge()
   if (ready.value) void loadAll()
 })
@@ -124,9 +146,8 @@ onPullDownRefresh(async () => {
 async function tapNotice(n: NotificationItem): Promise<void> {
   if (!n.read) {
     try {
-      await api.notifications.markRead(n.id)
+      await notice.markRead(n.id)
       n.read = true
-      notice.decrease()
     } catch {
       // 标记失败不影响跳转
     }
@@ -141,6 +162,7 @@ function startTemplate(t: TemplateOption): void {
 
 <template>
   <view class="page">
+    <NoticeBanner />
     <!-- 顶部横幅插画 -->
     <view class="home-banner">
       <image

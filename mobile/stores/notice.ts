@@ -1,8 +1,8 @@
-// 未读数与新通知分发：更新“消息” tab 角标，弹出 Toast，并广播事件让详情页 / 列表页自行刷新。
+// 未读数与新通知分发：更新“消息” tab 角标，展示可点击的横幅，并广播事件让详情页 / 列表页自行刷新。
 import { reactive } from 'vue'
 import { api } from '@/lib/api'
 import type { NotificationType } from '@/lib/types'
-import { NOTICE_TAB_INDEX } from '@/utils/nav'
+import { NOTICE_TAB_INDEX, openLink } from '@/utils/nav'
 
 /** 新通知事件名：uni.$on(NOTICE_EVENT, (items: IncomingNotice[]) => ...) */
 export const NOTICE_EVENT = 'eas:notice'
@@ -13,16 +13,27 @@ export interface IncomingNotice {
   title: string
   applicationId: number | null
   linkPath: string | null
+  read?: boolean // 补拉接口有已读状态，SSE 没有
 }
 
 const state = reactive({
   unread: 0,
+  banner: null as { item: IncomingNotice; count: number } | null,
   /** 已见过的最大通知 ID，增量拉取的 since */
   lastId: 0,
 })
 
+// 多个页面共用一条横幅；替换、关闭和退出时一起清掉计时器。
+let bannerTimer: ReturnType<typeof setTimeout> | undefined
+function dismissBanner(): void {
+  clearTimeout(bannerTimer)
+  bannerTimer = undefined
+  state.banner = null
+}
+
 // 初始化与重置时递增，丢弃上次会话尚未完成的初始化响应。
 let generation = 0
+const reading = new Map<number, Promise<void>>()
 
 // 增量接口除 id > since 外还会返回最近 60 秒内创建的通知（ID 不按提交顺序），按 ID 去重
 const seen = new Set<number>()
@@ -54,15 +65,41 @@ export const notice = {
   state,
 
   applyBadge,
+  dismissBanner,
+
+  /** 先跳转，已读写入失败不阻止查看；正在看的申请由页面自行刷新。 */
+  async openBanner(currentApplicationId?: number): Promise<void> {
+    const item = state.banner?.item
+    if (!item) return
+    dismissBanner()
+    if (!item.applicationId || item.applicationId !== currentApplicationId) openLink(item)
+    try {
+      await notice.markRead(item.id)
+    } catch {
+      // 保留未读，仍可从消息中心打开。
+    }
+  },
 
   setUnread(n: number): void {
     state.unread = Math.max(0, n)
+    if (!state.unread) dismissBanner()
     applyBadge()
   },
 
-  /** 标记已读后本地减一，避免等待下一次拉取 */
-  decrease(n = 1): void {
-    notice.setUnread(state.unread - n)
+  /** 工作台、消息列表和横幅共用同一笔已读请求，避免重复扣减未读数。 */
+  markRead(id: number): Promise<void> {
+    const pending = reading.get(id)
+    if (pending) return pending
+    const gen = generation
+    const request = api.notifications.markRead(id).then(() => {
+      if (gen !== generation) return
+      if (state.banner?.item.id === id) dismissBanner()
+      notice.setUnread(state.unread - 1)
+    }).finally(() => {
+      if (reading.get(id) === request) reading.delete(id)
+    })
+    reading.set(id, request)
+    return request
   },
 
   /** 登录后初始化：记下已有的通知（不再弹出提示）与未读数 */
@@ -83,12 +120,12 @@ export const notice = {
     for (const i of fresh) markSeen(i.id)
     notice.setUnread(unreadCount)
     if (!fresh.length) return
-    const latest = fresh[fresh.length - 1]
-    uni.showToast({
-      title: fresh.length === 1 ? latest.title : `${fresh.length} 条新消息：${latest.title}`,
-      icon: 'none',
-      duration: 3000,
-    })
+    const unread = fresh.filter((i) => !i.read)
+    if (unreadCount > 0 && unread.length) {
+      dismissBanner()
+      state.banner = { item: unread[unread.length - 1], count: unread.length }
+      bannerTimer = setTimeout(dismissBanner, 6000)
+    }
     uni.$emit(NOTICE_EVENT, fresh)
   },
 
@@ -99,8 +136,10 @@ export const notice = {
 
   reset(): void {
     generation++
+    dismissBanner()
     state.unread = 0
     state.lastId = 0
+    reading.clear()
     seen.clear()
     applyBadge()
   },

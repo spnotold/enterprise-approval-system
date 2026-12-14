@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 申请详情：单据头与签批栏、业务信息、附件、纵向流程时间线、审批日志；
 // 底部操作栏严格按 allowedActions 显示：编辑 / 删除 / 提交 / 撤回 / 复制并修改 / 催办 / 同意 / 驳回
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -256,6 +257,7 @@ onPullDownRefresh(() => void load(true))
 
 <template>
   <view class="page" :class="{ 'page--bar': actions.length }">
+    <NoticeBanner :current-application-id="id" />
     <EmptyState v-if="notFound" kind="none" text="无权查看或申请已不存在" />
     <AppDetailBody v-else-if="detail" :detail="detail" :stamp-seq="stampSeq" />
 

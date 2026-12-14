@@ -1956,7 +1956,7 @@ public class NotificationPusher {
 
 `EventSource` 不能设置请求头，所以先用访问令牌换一个一次性票据（60 秒有效，用一次即作废，绑定用户），再用票据建立连接，访问令牌不出现在 URL 中。Nginx 对 SSE 路径关闭缓冲（`proxy_buffering off`，`proxy_read_timeout 1h`）。实时推送只是提醒，数据以接口查询为准；推送丢失时，轮询和页面切回时的拉取会补齐。
 
-微信小程序不支持 `EventSource`，改为页面 `onShow` 时立即拉取，前台期间每 15 秒请求一次 `/api/notifications/changes?since=上次最大ID`，`onHide` 时停止；有新通知时弹出 Toast 并更新“消息”tab 的角标。
+微信小程序不支持 `EventSource`，改为页面 `onShow` 时立即拉取，前台期间每 15 秒请求一次 `/api/notifications/changes?since=上次最大ID`，`onHide` 时停止；有新通知时更新“消息”角标并显示顶部横幅，点击可查看关联申请，关闭或超时收起不标为已读。
 
 页面关闭后靠邮件提醒。业务事务内同时写一条 `notification_delivery(status = PENDING)`，`MailDispatcher` 每 10 秒取一批待发记录（`FOR UPDATE SKIP LOCKED`，每批 50 条）发送；失败按 1、2、4、8、16 分钟退避重试，5 次后标记失败，站内通知不受影响。邮件只包含标题、申请编号、类型、状态、操作人、时间和“在系统中查看”链接，不包含金额明细和票据。用户可在个人中心关闭邮件提醒。演示环境用 Mailpit 收件，Web 界面在 8025 端口。
 
@@ -2036,7 +2036,7 @@ SELECT to_char(a.submitted_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM')
 2. 触控目标不小于 88rpx（约 44 px）。金额输入使用 `type="digit"` 调起数字键盘，仍按字符串处理两位小数；日期用原生选择器。
 3. 票据上传：图片用 `uni.chooseImage`，可拍照或选相册，`sizeType` 选压缩；小程序选 PDF 用 `wx.chooseMessageFile`；H5 用 `<input type="file" accept="image/*,application/pdf">`。超过 10 MB 的图片先压缩再上传：小程序用 `uni.compressImage`，逐步降低质量直到不超限；H5 没有这个接口，改用 canvas 按比例缩小后导出 JPEG。PDF 超限直接提示。上传有进度条，失败可重试。
 4. 底部固定操作栏留出 `env(safe-area-inset-bottom)`。
-5. 实时提醒：H5 用 SSE，小程序用前台轮询（见 Q13）。收到状态变化时，若正在看这张单的详情页则自动刷新，列表页顶部提示“有 N 条更新”。
+5. 实时提醒：H5 用 SSE，小程序用前台轮询（见 Q13）。收到通知后，当前工作台、申请列表、待办 / 已办、消息列表或对应申请详情自动更新。列表保留已确认的筛选条件和已加载的页数。
 6. 令牌：H5 存 `sessionStorage`；小程序存 `uni.setStorageSync`，刷新令牌在响应体中返回。
 
 小程序正式发布需要 HTTPS 合法域名，演示时以 H5 为主（手机浏览器访问部署地址 `/m/`），小程序在开发者工具中演示。

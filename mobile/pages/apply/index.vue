@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 发起申请：采购、差旅、报销三个内置模板 + 已启用且适用于本部门的自定义模板
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -50,6 +51,7 @@ function start(t: TemplateOption): void {
 
 <template>
   <view class="page">
+    <NoticeBanner />
     <AdminNotice v-if="adminOnly" />
     <template v-else>
       <!-- 我的草稿：横条单据 -->

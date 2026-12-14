@@ -661,16 +661,4 @@ textarea {
   font-weight: 600;
 }
 /* #endif */
-
-/* 有新数据的提示条：芥黄浅底胶囊 */
-.update-tip {
-  text-align: center;
-  padding: 18rpx;
-  margin-bottom: 24rpx;
-  border-radius: var(--eas-radius-pill);
-  background: var(--eas-mustard-tint);
-  color: var(--eas-ink);
-  font-size: 26rpx;
-  font-weight: 600;
-}
 </style>

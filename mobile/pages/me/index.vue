@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 我的：个人信息、我的申请、统计、修改密码、邮件提醒开关、退出登录
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -48,6 +49,7 @@ async function logout(): Promise<void> {
 
 <template>
   <view class="me">
+    <NoticeBanner />
     <view class="profile">
       <view class="avatar inked">{{ (me?.realName ?? '?').slice(0, 1) }}</view>
       <view class="profile-main">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref, watch } from 'vue'
 import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -378,6 +379,7 @@ const noLegendOptions: Record<string, unknown> = { legend: { show: false } }
 
 <template>
   <view class="stats">
+    <NoticeBanner />
     <view class="definition">按提交时间统计；已通过金额仅含已通过申请；部门以提交时所属部门为准</view>
 
     <!-- 只有「个人」一项时不画分段 -->

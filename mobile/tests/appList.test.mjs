@@ -6,24 +6,29 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { loadTs } from './loadTs.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
 const { ref } = require('vue')
 
 // 页面是 <script setup> 单文件组件，这里取出脚本块，在桩环境中直接执行页面逻辑。
-function loadPage() {
-  const sfc = readFileSync(resolve(root, 'pages/app/list.vue'), 'utf8')
+function loadPage(kind = 'app') {
+  const sfc = readFileSync(resolve(root, `pages/${kind}/list.vue`), 'utf8')
   const script = /<script setup lang="ts">([\s\S]*?)<\/script>/.exec(sfc)[1]
-  const source = script + '\nmodule.exports = { scope, status, statusOptions, statusIndex, selectStatus, setScope, swipe }'
+  const fields = kind === 'app' ? 'scope, status, statusOptions, statusIndex, selectStatus, setScope, swipe' : 'tab, switchTab'
+  const source = `${script}\nmodule.exports = { ${fields}, keyword, reload, list }`
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }).outputText
 
   const requests = []
   const hooks = {}
   const titles = []
-  const api = { applications: {
-    list: async (params) => { requests.push({ ...params }); return { records: [], total: 0, page: params.page, size: params.size } },
-  } }
+  const fetch = async params => {
+    requests.push({ ...params })
+    return { records: [], total: 0, page: params.page, size: params.size }
+  }
+  const api = { applications: { list: fetch }, tasks: { pending: fetch, done: fetch } }
+  const listeners = new Map()
   const noop = () => {}
   const stubs = {
     vue: require('vue'),
@@ -37,9 +42,7 @@ function loadPage() {
       closeSwipeCells: noop,
       useSwipeTabs: (index, count, select) => ({ index, count, select, suppressTap: ref(false) }),
     },
-    '@/composables/usePagedList': {
-      usePagedList: (fetcher) => ({ items: ref([]), loaded: ref(false), moreStatus: ref('more'), reload: () => fetcher(1, 10), loadMore: noop }),
-    },
+    '@/composables/usePagedList': loadTs('composables/usePagedList.ts', { '@/utils/feedback': { showError: noop } }, { uni: { stopPullDownRefresh: noop } }),
     '@/lib/idem': { newIdemKey: () => 'k' },
     '@/utils/action': { runIdempotent: noop },
     '@/utils/feedback': { confirm: noop, hideLoading: noop, loading: noop, showError: noop, toast: noop },
@@ -47,7 +50,7 @@ function loadPage() {
     '@/utils/nav': { goDetail: noop },
     '@/utils/uniEvent': { pickerValue: noop },
     '@/stores/auth': { auth: { can: () => true }, requireLogin: async () => true },
-    '@/stores/notice': { NOTICE_EVENT: 'notice' },
+    '@/stores/notice': { NOTICE_EVENT: 'notice', notice: { applyBadge: noop } },
     '@/utils/labels': {
       APP_STATUS_LABEL: { DRAFT: '草稿', IN_APPROVAL: '审批中', APPROVED: '已通过', REJECTED: '已驳回', WITHDRAWN: '已撤回' },
       APP_STATUS_ORDER: ['DRAFT', 'IN_APPROVAL', 'APPROVED', 'REJECTED', 'WITHDRAWN'],
@@ -55,11 +58,15 @@ function loadPage() {
     },
   }
   const module = { exports: {} }
-  const uni = { setNavigationBarTitle: (o) => titles.push(o.title), $on: noop, $off: noop, $emit: noop, stopPullDownRefresh: noop }
+  const uni = {
+    setNavigationBarTitle: (o) => titles.push(o.title), stopPullDownRefresh: noop,
+    $on: (name, fn) => listeners.set(name, fn), $off: name => listeners.delete(name),
+    $emit: (name, data) => listeners.get(name)?.(data),
+  }
   runInNewContext('(function(require, module, exports) {\n' + js + '\n})', { uni, console, Math })(
     (id) => { if (Object.hasOwn(stubs, id)) return stubs[id]; throw new Error(`unexpected import ${id}`) }, module, module.exports,
   )
-  return { page: module.exports, requests, hooks, titles }
+  return { page: module.exports, requests, hooks, titles, uni }
 }
 
 const values = (page) => plain(page.statusOptions.value.map((o) => o.value))
@@ -136,3 +143,58 @@ test('带 status=DRAFT 进入本人范围时保留草稿筛选', async () => {
 })
 
 function plain(v) { return JSON.parse(JSON.stringify(v)) }
+
+for (const kind of ['app', 'task']) {
+  test(`${kind} 列表在前台收到通知自动更新，保留筛选且不提交输入中的搜索词`, async () => {
+    const { page, requests, hooks, uni } = loadPage(kind)
+    hooks.onShow()
+    await hooks.onLoad({})
+    page.keyword.value = '采购'
+    if (kind === 'app') page.selectStatus(2)
+    else page.switchTab('done')
+    const query = last(requests)
+    const count = requests.length
+    page.keyword.value = '采购键盘'
+    const notify = () => uni.$emit('notice', [{ type: 'APP_APPROVED', applicationId: 9 }])
+    notify()
+    assert.equal(requests.length, count + 1)
+    assert.deepEqual(last(requests), query)
+    assert.equal(page.keyword.value, '采购键盘')
+    hooks.onHide()
+    notify(); notify()
+    assert.equal(requests.length, count + 1)
+    hooks.onShow()
+    assert.equal(requests.length, count + 2)
+    assert.deepEqual(last(requests), query)
+    hooks.onUnload()
+    notify()
+    assert.equal(requests.length, count + 2)
+  })
+}
+
+test('通知刷新覆盖已展开的页，后续触底不漏页；旧响应不覆盖新搜索', async () => {
+  const { usePagedList } = loadTs('composables/usePagedList.ts', { '@/utils/feedback': {} }, { uni: { stopPullDownRefresh() {} } })
+  const rows = Array.from({ length: 150 }, (_, i) => i + 1)
+  let paused = false, resume
+  const list = usePagedList(async (page, size) => {
+    assert.ok(size <= 100)
+    const records = rows.slice((page - 1) * size, page * size)
+    if (paused) await new Promise(resolve => { resume = resolve })
+    return { page, size, records, total: rows.length }
+  })
+  await list.reload()
+  for (let i = 1; i < 11; i++) await list.loadMore()
+  rows.unshift(0)
+  await list.refresh()
+  assert.deepEqual([...list.items.value], rows.slice(0, 110))
+  await list.loadMore()
+  assert.deepEqual([...list.items.value], rows.slice(0, 120))
+  paused = true
+  const prior = list.refresh()
+  paused = false
+  rows.splice(0, rows.length, 999)
+  await list.reload()
+  resume(); await prior
+  assert.deepEqual([...list.items.value], [999])
+  assert.equal(list.finished.value, true)
+})

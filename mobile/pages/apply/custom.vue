@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -120,6 +121,7 @@ onLoad(async q => {
 
 <template>
   <view class="page page--bar">
+    <NoticeBanner />
     <view v-if="loadError" class="banner banner-danger">
       {{ loadError }}
       <view class="link-btn" hover-class="is-pressed" :hover-stay-time="60" @tap="initialize">重试</view>

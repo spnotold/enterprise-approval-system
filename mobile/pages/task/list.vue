@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 待办 / 已办
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref } from 'vue'
-import { onLoad, onPageScroll, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
+import { onHide, onLoad, onPageScroll, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
 import { formatCents } from '@/lib/money'
 import type { AppType, TaskItem } from '@/lib/types'
@@ -21,7 +22,9 @@ const tab = ref<'pending' | 'done'>('pending')
 const type = ref<AppType | null>(null)
 const keyword = ref('')
 const ready = ref(false)
-const updates = ref(0)
+// 自动更新沿用上次确认的搜索词，不把输入中的文字提前提交。
+let appliedKeyword: string | null = null
+let visible = true
 const searchFocus = ref(false)
 
 const TYPE_OPTIONS: { value: AppType | null; label: string }[] = [
@@ -38,12 +41,12 @@ const canHandle = computed(() => auth.can('TASK_HANDLE'))
 const hasFilter = computed(() => !!type.value || !!keyword.value.trim())
 
 const list = usePagedList<TaskItem>((page, size) => {
-  const q = { page, size, type: type.value, keyword: keyword.value.trim() || null }
+  const q = { page, size, type: type.value, keyword: appliedKeyword }
   return tab.value === 'pending' ? api.tasks.pending(q) : api.tasks.done(q)
 })
 
 function reload(): void {
-  updates.value = 0
+  appliedKeyword = keyword.value.trim() || null
   void list.reload()
 }
 
@@ -74,7 +77,7 @@ const swipe = useSwipeTabs(swipeIndex, () => 2, (i) => switchTab(i === 0 ? 'pend
 onPageScroll(closeSwipeCells)
 
 const onNotice = (items: IncomingNotice[]) => {
-  updates.value += items.filter((i) => i.type !== 'REGISTRATION_APPROVED').length
+  if (visible && canHandle.value && items.some((i) => i.type !== 'REGISTRATION_APPROVED')) void list.refresh()
 }
 
 onLoad(async () => {
@@ -84,10 +87,12 @@ onLoad(async () => {
   if (canHandle.value) reload()
 })
 
+onHide(() => { visible = false })
 onShow(() => {
+  visible = true
   notice.applyBadge()
   // 从审批页返回后刷新待办
-  if (ready.value && canHandle.value && list.loaded.value) reload()
+  if (ready.value && canHandle.value) void list.refresh()
 })
 
 onUnload(() => uni.$off(NOTICE_EVENT, onNotice))
@@ -97,6 +102,7 @@ onReachBottom(() => void list.loadMore())
 
 <template>
   <view class="page">
+    <NoticeBanner />
     <AdminNotice v-if="adminOnly" />
     <view v-else-if="ready && !canHandle" class="card muted">当前账号没有审批权限。</view>
     <template v-else-if="ready">
@@ -127,8 +133,6 @@ onReachBottom(() => void list.loadMore())
           />
         </view>
       </view>
-
-      <view v-if="updates > 0" class="update-tip" hover-class="is-pressed" hover-stay-time="60" @tap="reload">有 {{ updates }} 条更新，点击刷新</view>
 
       <view class="list-area" @touchstart="swipe.onTouchStart" @touchmove="swipe.onTouchMove" @touchend="swipe.onTouchEnd" @touchcancel="swipe.onTouchCancel">
         <view v-for="t in list.items.value" :key="t.taskId" class="card" hover-class="is-pressed" hover-stay-time="60" @tap="!swipe.suppressTap.value && open(t)">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 消息：全部 / 未读，标记已读；点击先标记已读，再跳转到关联的申请
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onPageScroll, onHide, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -47,9 +48,8 @@ function setTab(v: boolean): void {
 async function tap(n: NotificationItem): Promise<void> {
   if (!n.read) {
     try {
-      await api.notifications.markRead(n.id)
+      await notice.markRead(n.id)
       n.read = true
-      notice.decrease()
       list.items.value = [...list.items.value]
     } catch (e) {
       showError(e)
@@ -61,15 +61,18 @@ async function tap(n: NotificationItem): Promise<void> {
 async function markRead(n: NotificationItem): Promise<void> {
   if (n.read) return
   try {
-    await api.notifications.markRead(n.id)
+    await notice.markRead(n.id)
     n.read = true
-    notice.decrease()
     toast('已标记为已读', 'success')
     reload()
   } catch (e) { showError(e) }
 }
 onPageScroll(closeSwipeCells)
-onHide(closeSwipeCells)
+let visible = true
+onHide(() => {
+  visible = false
+  closeSwipeCells()
+})
 
 async function readAll(): Promise<void> {
   if (!unread.value) return
@@ -84,7 +87,11 @@ async function readAll(): Promise<void> {
   }
 }
 
-const onNotice = () => reload()
+const onNotice = () => {
+  if (!visible) return
+  closeSwipeCells()
+  void list.refresh()
+}
 
 onLoad(async () => {
   if (!(await requireLogin())) return
@@ -94,8 +101,9 @@ onLoad(async () => {
 })
 
 onShow(() => {
+  visible = true
   notice.applyBadge()
-  if (ready.value && list.loaded.value) reload()
+  if (ready.value) void list.refresh()
 })
 
 onUnload(() => uni.$off(NOTICE_EVENT, onNotice))
@@ -105,6 +113,7 @@ onReachBottom(() => void list.loadMore())
 
 <template>
   <view class="page" @tap="closeSwipeCells">
+    <NoticeBanner />
     <view class="row">
       <view class="seg flex1">
         <view class="seg-indicator" :style="{ width: 'calc((100% - 12rpx) / 2)', transform: `translateX(${unreadOnly ? 100 : 0}%)` }" />

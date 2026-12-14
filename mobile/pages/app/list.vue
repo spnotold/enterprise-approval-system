@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 我的申请（卡片列表），按类型、状态筛选；部门负责人 / 被授权用户可切换本部门 / 授权范围
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onPageScroll, onHide, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -24,7 +25,9 @@ const scope = ref<ListScope>('mine')
 const type = ref<AppType | null>(null)
 const status = ref<AppStatus | null>(null)
 const keyword = ref('')
-const updates = ref(0)
+// 自动更新沿用上次确认的搜索词，不把输入中的文字提前提交。
+let appliedKeyword: string | null = null
+let visible = true
 const searchFocus = ref(false)
 let ready = false
 let dirty = false
@@ -60,7 +63,7 @@ const list = usePagedList<ApplicationSummary>(async (page, size) => {
   const r = await api.applications.list({
     scope: currentScope, page, size, type: type.value,
     status: status.value,
-    keyword: keyword.value.trim() || null,
+    keyword: appliedKeyword,
   })
   // 过期响应不动缓存；第一页（刷新 / 切换筛选）到达时作废已缓存的操作权限
   if (request === listRequest && page === 1) permissions.reset()
@@ -128,11 +131,14 @@ function selectStatus(i: number): void {
 }
 const swipe = useSwipeTabs(statusIndex, () => statusOptions.value.length, selectStatus)
 onPageScroll(closeSwipeCells)
-onHide(closeSwipeCells)
+onHide(() => {
+  visible = false
+  closeSwipeCells()
+})
 
 function reload(): void {
   closeSwipeCells()
-  updates.value = 0
+  appliedKeyword = keyword.value.trim() || null
   void list.reload()
 }
 
@@ -158,7 +164,9 @@ function clearFilter(): void {
 }
 
 const onNotice = () => {
-  updates.value++
+  if (!visible) { markDirty(); return }
+  closeSwipeCells()
+  void list.refresh()
 }
 
 onLoad(async (q) => {
@@ -179,9 +187,10 @@ function markDirty(): void {
 }
 
 onShow(() => {
+  visible = true
   if (ready && dirty) {
     dirty = false
-    reload()
+    void list.refresh()
   }
 })
 
@@ -195,6 +204,7 @@ onReachBottom(() => void list.loadMore())
 
 <template>
   <view class="page" @tap="closeSwipeCells">
+    <NoticeBanner />
     <view v-if="scopes.length > 1" class="seg">
       <view class="seg-indicator" :style="{ width: `calc((100% - 12rpx) / ${scopes.length})`, transform: `translateX(${scopes.findIndex((s) => s.value === scope) * 100}%)` }" />
       <view
@@ -234,8 +244,6 @@ onReachBottom(() => void list.loadMore())
       <view class="seg-indicator" :style="{ width: `calc((100% - 12rpx) / ${statusOptions.length})`, transform: `translateX(${statusIndex * 100}%)` }" />
       <view v-for="(s, i) in statusOptions" :key="s.value ?? 'all'" class="seg-item" :class="{ active: statusIndex === i }" hover-class="is-pressed" hover-stay-time="60" @tap="selectStatus(i)">{{ s.value ? s.label : '全部' }}</view>
     </view>
-
-    <view v-if="updates > 0" class="update-tip" hover-class="is-pressed" hover-stay-time="60" @tap="reload">有 {{ updates }} 条更新，点击刷新</view>
 
     <view class="list-area" @touchstart="swipe.onTouchStart" @touchmove="swipe.onTouchMove" @touchend="swipe.onTouchEnd" @touchcancel="swipe.onTouchCancel">
       <SwipeCell v-for="a in list.items.value" :key="a.id" :cell-id="`app-${a.id}`" :actions="actionsFor(a)" @will-open="loadActions(a)" @content-tap="!swipe.suppressTap.value && goDetail(a.id)" @action="runAction(a, $event)">

@@ -50,6 +50,7 @@ function stopPolling(): void {
 
 // #ifdef H5
 let es: EventSource | null = null
+let connecting = false
 let failures = 0
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 let degraded = false
@@ -74,7 +75,9 @@ function onSseFailure(): void {
 }
 
 async function connectSse(): Promise<void> {
-  if (!running || es) return
+  // 冷启动 onLaunch 和 onShow 可能同时请求连接，取票期间也要去重。
+  if (!running || es || connecting) return
+  connecting = true
   const gen = generation
   try {
     await initDone
@@ -104,6 +107,8 @@ async function connectSse(): Promise<void> {
     }
   } catch {
     if (gen === generation) onSseFailure()
+  } finally {
+    if (gen === generation) connecting = false
   }
 }
 // #endif
@@ -132,6 +137,7 @@ export const realtime = {
     initDone = null
     stopPolling()
     // #ifdef H5
+    connecting = false
     closeSse()
     // #endif
     notice.reset()

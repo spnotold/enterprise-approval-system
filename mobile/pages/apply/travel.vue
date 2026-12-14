@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 差旅申请：日期时间选择器（上海时区），实时显示“N 天（自然日）/ 实际 H 小时”，同行人员
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -257,6 +258,7 @@ onLoad(async (q) => {
 
 <template>
   <view class="page page--bar">
+    <NoticeBanner />
     <view v-if="draft.appNo" class="draft-no">草稿 {{ draft.appNo }}</view>
     <view v-if="fe.general.value.length" class="banner banner-danger">
       <view v-for="m in fe.general.value" :key="m">{{ m }}</view>

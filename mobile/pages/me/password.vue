@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 修改密码：成功后服务端撤销该用户全部刷新令牌，当前设备也需重新登录
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -54,6 +55,7 @@ async function submit(): Promise<void> {
 
 <template>
   <view class="page">
+    <NoticeBanner />
     <view class="lead">修改成功后，其他设备上的登录会失效，需要使用新密码重新登录。</view>
     <view class="card">
       <view class="card-title">修改密码</view>

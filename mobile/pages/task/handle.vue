@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 审批：申请摘要与签批栏 + 底部“驳回 / 同意”双按钮；同意在面板里滑动确认
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onUnload } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
@@ -101,6 +102,7 @@ onPullDownRefresh(() => void load(true))
 
 <template>
   <view class="page" :class="{ 'page--bar': !!myTask }">
+    <NoticeBanner :current-application-id="appId" />
     <EmptyState v-if="notFound" kind="none" text="无权查看或申请已不存在" />
     <template v-else-if="detail">
       <view v-if="!myTask" class="banner banner-warning">该待办已处理或已失效，当前无需你审批。</view>
