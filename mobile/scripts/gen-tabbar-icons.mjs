@@ -1,5 +1,5 @@
 // 生成 uni-app 底部导航栏的普通态与选中态 PNG 图标（套色）：实心几何图形，不用线框。
-// 普通态一块灰墨；选中态是藏青墨压在一块错开的芥黄上（「错版」，docs/ui_design.md 第 4 节）。
+// 普通态一块灰墨；选中态是藏青墨压在一块错开的芥黄上（「错版」，docs/ui/ui_design.md 第 4 节）。
 // 只用 Node.js 内置模块绘制和编码。用法：在 mobile 目录执行 node scripts/gen-tabbar-icons.mjs
 
 import fs from 'node:fs';

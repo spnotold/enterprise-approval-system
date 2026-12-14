@@ -1,6 +1,6 @@
 # 界面设计规范：套色（第三版）
 
-本文是 Web 端（`frontend/`）和移动端（`mobile/`）界面的设计依据。颜色、字号、圆角、投影一律用 token，不在组件里写死色值：Web 端用 `frontend/src/styles/tokens.css`，移动端用 `mobile/styles/tokens.css`（颜色两边一致，尺寸各自按 px / rpx 定义）。静态样稿见 `docs/ui_v3_mockup.html`（用浏览器打开，每屏 1440×900，背景会动），实现时以本文为准、样稿为参照。全局组件样式和外壳的用法见 [套色 v3 基础层](ui_v3_foundation.md)。
+本文是 Web 端（`frontend/`）和移动端（`mobile/`）界面的设计依据。颜色、字号、圆角、投影一律用 token，不在组件里写死色值：Web 端用 `frontend/src/styles/tokens.css`，移动端用 `mobile/styles/tokens.css`（颜色两边一致，尺寸各自按 px / rpx 定义）。实现时以本文为准，可用浏览器打开[第三版静态样稿](ui_v3_mockup.html)作参照（每屏 1440×900，含动态背景）。全局组件样式和外壳的用法见 [套色 v3 基础层](ui_v3_foundation.md)。
 
 移动端用同一套颜色、字体和记号，按手机重新排版，见第 9 节；token 在 `mobile/styles/tokens.css`。
 

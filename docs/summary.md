@@ -31,7 +31,7 @@ PostgreSQL 的 JSONB、部分唯一索引和触发器适合保存流程快照、
 
 [测试报告](test_report.md)记录了后端、Web 与移动端自动化测试结果，以及前端静态检查和构建结果；测试数量与逐项结果以该报告为准。集成测试使用真实 PostgreSQL 测试流程和数据库约束，但文件存储由 mock 替代。
 
-真实 PostgreSQL 全套回归已通过；Web 用章申请已在真实后端上完成申请人提交、部门负责人批准、印章管理员批准及申请人查看结果的浏览器验收。[验收录像与操作说明](demo_video.md)已保存。移动 H5 也验证了登录、完成通知、申请详情与统计图表。Docker Compose 部署已验收：`docker compose up -d --build` 后 5 个常驻服务正常运行（postgres、minio、backend 健康检查通过），minio-init 初始化后成功退出；经 nginx 验证了 Web / H5 页面、登录与 Cookie 续期、附件上传下载（MinIO）、SSE 推送和 Mailpit 收信；数据库运行账号没有建表和修改日志表的权限，MinIO 专用 key 只能访问 `eas-files` 桶；正式部署（profile 留空并设置 `EAS_ADMIN_PASSWORD`）只创建引导管理员、不加载演示账号；前面再加一层 HTTPS 反向代理时同源请求正常、跨域请求仍被拒绝。真实微信设备尚未验收。
+真实 PostgreSQL 全套回归已通过；Web 用章申请已在真实后端上完成申请人提交、部门负责人批准、印章管理员批准及申请人查看结果的浏览器验收。[旧版界面验收录像与操作说明](archive/demo_video.md)已归档。移动 H5 也验证了登录、完成通知、申请详情与统计图表。Docker Compose 部署已验收：`docker compose up -d --build` 后 5 个常驻服务正常运行（postgres、minio、backend 健康检查通过），minio-init 初始化后成功退出；经 nginx 验证了 Web / H5 页面、登录与 Cookie 续期、附件上传下载（MinIO）、SSE 推送和 Mailpit 收信；数据库运行账号没有建表和修改日志表的权限，MinIO 专用 key 只能访问 `eas-files` 桶；正式部署（profile 留空并设置 `EAS_ADMIN_PASSWORD`）只创建引导管理员、不加载演示账号；前面再加一层 HTTPS 反向代理时同源请求正常、跨域请求仍被拒绝。真实微信设备尚未验收。
 
 ## 后续可改进
 

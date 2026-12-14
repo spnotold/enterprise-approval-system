@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <title>界面样稿：套色（v3）</title>
-<!-- 静态样稿，仅作视觉参照。每个 .frame 是一屏 1440×900。风格规则见 .agents/skills/frontend-design/SKILL.md；插画由 site-illustration skill 生成，位于 frontend/src/assets/illustrations/。 -->
+<!-- 静态样稿，仅作视觉参照。每个 .frame 是一屏 1440×900。风格规则见同目录的 ui_design.md。 -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&family=Fraunces:opsz,wght,SOFT@9..144,600,100&display=swap" rel="stylesheet" />
 <style>
@@ -32,9 +32,9 @@
   --display: 'Fraunces', 'Noto Serif SC', serif;
   --sans: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', system-ui, sans-serif;
   /* 套色颗粒：只叠在有颜色的墨块上（multiply），纸面和文字保持干净 */
-  --grain: url(../frontend/src/assets/textures/grain.png);
+  --grain: url(../../frontend/src/assets/textures/grain.png);
   /* 印章的残缺：噪声遮罩，墨色有缺有浅 */
-  --stamp-mask: url(../frontend/src/assets/textures/stamp-mask.png);
+  --stamp-mask: url(../../frontend/src/assets/textures/stamp-mask.png);
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: #8c877c; font-family: var(--sans); color: var(--ink); font-size: 14px; line-height: 1.65; }
@@ -42,7 +42,7 @@ body { margin: 0; background: #8c877c; font-family: var(--sans); color: var(--in
 .frame { width: 1440px; height: 900px; overflow: hidden; position: relative; margin: 0 0 24px; background: var(--page); }
 /* 背景：一张很淡的风景铺满页面；有 WebGL 时由画布重绘并加上风吹草地的效果，叶子另走一层 2D 画布（见底部脚本） */
 .scenery { position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(rgba(241, 236, 225, 0.28), rgba(241, 236, 225, 0.28)), url(../frontend/src/assets/illustrations/bg-meadow.webp) center bottom / cover no-repeat; }
+  background: linear-gradient(rgba(241, 236, 225, 0.28), rgba(241, 236, 225, 0.28)), url(../../frontend/src/assets/illustrations/bg-meadow.webp) center bottom / cover no-repeat; }
 canvas.breeze { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .frame > .top, .frame > .page, .frame > .art, .frame > .form { position: relative; z-index: 1; }
 .num { font-variant-numeric: tabular-nums lining-nums; }
@@ -276,7 +276,7 @@ table.reg { width: 100%; border-collapse: collapse; }
 <p class="label">1　登录</p>
 <div class="frame auth">
   <div class="scenery"></div>
-  <div class="art" style="background-image:url(../frontend/src/assets/illustrations/login.webp)">
+  <div class="art" style="background-image:url(../../frontend/src/assets/illustrations/login.webp)">
     <div class="demo" aria-hidden="true">
       <div class="kind"><span>采购申请</span><span class="num">CG20261016000017</span></div>
       <h3>研发部采购测试服务器扩容</h3>
@@ -304,7 +304,7 @@ table.reg { width: 100%; border-collapse: collapse; }
 <div class="frame" data-on="wb">
   <div class="scenery"></div>
   <div class="page">
-    <section class="banner" style="background-image:url(../frontend/src/assets/illustrations/workbench-banner.webp)">
+    <section class="banner" style="background-image:url(../../frontend/src/assets/illustrations/workbench-banner.webp)">
       <h1>晚上好，李研</h1>
       <p><span>10 月 26 日 星期一</span><span>有 <b class="num">4</b> 张单子等你审批</span></p>
     </section>
@@ -321,11 +321,11 @@ table.reg { width: 100%; border-collapse: collapse; }
         <section class="sheet">
           <div class="sheet-head"><h2><i class="glyph g-leaf"></i>发起申请</h2><a class="more" href="#">全部类型</a></div>
           <div class="starts">
-            <a class="start hover" href="#"><span class="pic"><img src="../frontend/src/assets/illustrations/apply-purchase.webp" alt="" /></span><b>采购申请</b><span>买东西先申请</span></a>
-            <a class="start" href="#"><span class="pic"><img src="../frontend/src/assets/illustrations/apply-travel.webp" alt="" /></span><b>差旅申请</b><span>出差前填</span></a>
-            <a class="start" href="#"><span class="pic"><img src="../frontend/src/assets/illustrations/apply-expense.webp" alt="" /></span><b>报销申请</b><span>附上发票</span></a>
-            <a class="start" href="#"><span class="pic"><img src="../frontend/src/assets/illustrations/apply-leave.webp" alt="" /></span><b>请假申请</b><span>休假前填</span></a>
-            <a class="start" href="#"><span class="pic"><img src="../frontend/src/assets/illustrations/apply-seal.webp" alt="" /></span><b>用章申请</b><span>盖章前填</span></a>
+            <a class="start hover" href="#"><span class="pic"><img src="../../frontend/src/assets/illustrations/apply-purchase.webp" alt="" /></span><b>采购申请</b><span>买东西先申请</span></a>
+            <a class="start" href="#"><span class="pic"><img src="../../frontend/src/assets/illustrations/apply-travel.webp" alt="" /></span><b>差旅申请</b><span>出差前填</span></a>
+            <a class="start" href="#"><span class="pic"><img src="../../frontend/src/assets/illustrations/apply-expense.webp" alt="" /></span><b>报销申请</b><span>附上发票</span></a>
+            <a class="start" href="#"><span class="pic"><img src="../../frontend/src/assets/illustrations/apply-leave.webp" alt="" /></span><b>请假申请</b><span>休假前填</span></a>
+            <a class="start" href="#"><span class="pic"><img src="../../frontend/src/assets/illustrations/apply-seal.webp" alt="" /></span><b>用章申请</b><span>盖章前填</span></a>
           </div>
         </section>
       </div>
@@ -430,7 +430,7 @@ table.reg { width: 100%; border-collapse: collapse; }
     </div>
     <section class="sheet">
       <div class="empty">
-        <div class="pic"><img src="../frontend/src/assets/illustrations/empty-tray.webp" alt="" /></div>
+        <div class="pic"><img src="../../frontend/src/assets/illustrations/empty-tray.webp" alt="" /></div>
         <h3>还没有处理过的单子</h3>
         <p>你同意或驳回的申请会出现在这里。</p>
         <button class="btn primary">查看我的待办</button>
@@ -497,7 +497,7 @@ table.reg { width: 100%; border-collapse: collapse; }
   // 1) 草地风纹（WebGL）：背景图在着色器里绘制，一阵阵风从左往右扫过草地，被扫到的草微微倒伏、泛亮；
   //    鼠标移动会从指针处沿移动方向掀起一阵风。不支持 WebGL 时退回 .scenery 的静态背景。
   // 2) 飘叶（2D canvas）：偶尔一片叶子从左往右飘过，边飘边翻；被鼠标或风推开。
-  const IMG = '../frontend/src/assets/illustrations/'
+  const IMG = '../../frontend/src/assets/illustrations/'
   const load = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = IMG + n })
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   Promise.all(['bg-meadow.webp', ...[1, 2, 3, 4, 5, 6].map((k) => `leaf-${k}.webp`)].map(load))

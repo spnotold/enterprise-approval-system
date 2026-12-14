@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 申请状态：实色胶囊 + 颗粒（docs/ui_design.md 第 2 节状态映射），审批中时后面跟当前节点和审批人。
+// 申请状态：实色胶囊 + 颗粒（docs/ui/ui_design.md 第 2 节状态映射），审批中时后面跟当前节点和审批人。
 // 草稿 = 暗纸，审批中 = 天青，已通过 = 鼠尾草，已驳回 = 铁锈（纸色字），已撤回 = 深灰（纸色字）
 import { computed } from 'vue'
 import type { AppStatus, CurrentNode } from '@/lib/types'

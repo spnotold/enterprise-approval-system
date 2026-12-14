@@ -15,7 +15,7 @@ export const PALETTE = {
   muted: '#7d8389',
 } as const
 
-/** 图表序列色：藏青、鼠尾草、芥黄、铁锈、灰、天青（docs/ui_design.md 第 2 节） */
+/** 图表序列色：藏青、鼠尾草、芥黄、铁锈、灰、天青（docs/ui/ui_design.md 第 2 节） */
 export const CHART_SERIES = ['#27425a', '#7f9a6e', '#d9a441', '#a94a2c', '#9a9488', '#8fb0bf'] as const
 
 /** 开关、勾选：藏青 */

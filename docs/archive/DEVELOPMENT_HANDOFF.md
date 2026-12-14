@@ -6,7 +6,7 @@
 
 | 检查 | 结果 |
 |---|---|
-| `backend`: `mvn test` | 真实 PostgreSQL 回归 62/62 通过，失败、错误、跳过均为 0；依据 12 份 `backend/target/surefire-reports/TEST*.xml`，含 T01–T16，见 [测试报告](test_report.md) |
+| `backend`: `mvn test` | 真实 PostgreSQL 回归 62/62 通过，失败、错误、跳过均为 0；依据 12 份 `backend/target/surefire-reports/TEST*.xml`，含 T01–T16，见 [测试报告](../test_report.md) |
 | `frontend`: `npm run build` / `lint` / `test` | 再次全部通过（84 项测试） |
 | `mobile`: `npm run typecheck` / `test` / `build:h5` / `build:mp-weixin` | 全部通过（20 项测试、同步 11 个文件） |
 | Web 浏览器实录 | `rd_emp_wang` → `rd_head_li` → `fin_head_qian` → 王工，用章申请闭环通过；原始录像见 [demo/seal-approval-e2e.mp4](demo/seal-approval-e2e.mp4) |

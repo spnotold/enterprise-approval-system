@@ -1,4 +1,4 @@
-// 列表行导航（docs/ui_design.md 第 6 节）：
+// 列表行导航（docs/ui/ui_design.md 第 6 节）：
 // - 整行单击进入详情（el-table 的 row-click），点击行内链接 / 按钮等交互元素时不触发；
 // - 按住 Ctrl / ⌘ 点击，或鼠标中键点击行，在新标签页打开。
 import { onBeforeUnmount, onMounted, shallowRef, type Ref } from 'vue'

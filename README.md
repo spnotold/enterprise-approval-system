@@ -38,15 +38,16 @@ enterprise-approval-system
     ├── design_document.md  # 设计文档
     ├── design_document.docx # 设计文档 Word 版
     ├── user_guide.md       # 使用手册
-    ├── ui_design.md        # 界面设计规范（Web 与移动端）
     ├── test_report.md      # 测试报告
     ├── summary.md          # 总结
-    ├── git_log.txt         # git log 导出
-    ├── demo_video.md       # 演示视频说明（录像在 demo/）
-    ├── demo                # 演示录像（seal-approval-e2e.mp4）
     ├── experiment_report   # 实验报告（含封面；Word、PDF 与 Markdown 版）
-    └── archive             # 归档：开发过程交接记录
+    ├── ui                  # 界面设计规范、组件用法和样稿
+    └── archive             # 旧版样稿、验收录像、提交记录和开发交接记录
 ```
+
+界面设计资料：[设计规范](docs/ui/ui_design.md)、[Web 组件与样式用法](docs/ui/ui_v3_foundation.md)、[第三版样稿](docs/ui/ui_v3_mockup.html)（在本地用浏览器打开）。
+
+旧版资料见[归档目录](docs/archive/README.md)。提交作业前，在仓库根目录运行 `git log --stat > docs/git_log.txt`，导出最新提交记录。
 
 后端包结构位于 `backend/src/main/java/edu/zju/eas`：`config`、`controller`、`dto`、`model`、`repository`、`response`、`service`（含 `flow` 流程引擎、`notify` 通知、`job` 定时任务）。数据库脚本位于 `backend/src/main/resources/db`。
 

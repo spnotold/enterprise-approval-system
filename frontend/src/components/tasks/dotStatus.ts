@@ -2,7 +2,7 @@ import type { TaskStatus } from '@/lib/types'
 
 export type DotTone = 'primary' | 'success' | 'danger' | 'warning' | 'muted'
 
-/** 任务状态对应的圆点色调（docs/ui_design.md 第 2 节）；未知状态按灰点显示。 */
+/** 任务状态对应的圆点色调（docs/ui/ui_design.md 第 2 节）；未知状态按灰点显示。 */
 const TASK_DOT_TONE: Record<TaskStatus, DotTone> = {
   PENDING: 'primary',
   APPROVED: 'success',

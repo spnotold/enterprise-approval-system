@@ -1,5 +1,5 @@
 // 登录 / 注册页左右分栏宽度的纯逻辑：范围夹紧、localStorage 读写、键盘步进
-// 见 docs/ui_design.md 第 6 节「Web：登录页分栏可拖动」；组件只负责事件和样式
+// 见 docs/ui/ui_design.md 第 6 节「Web：登录页分栏可拖动」；组件只负责事件和样式
 
 /** 表单栏默认宽度（px），双击分界线复位到这个值 */
 export const AUTH_FORM_WIDTH_DEFAULT = 540

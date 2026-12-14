@@ -78,12 +78,12 @@ enterprise-approval-system
    │  user_guide.md           # 使用手册
    │  test_report.md          # 测试报告
    │  summary.md              # 总结
-   │  git_log.txt             # git log 导出
-   │  demo_video.md           # 演示视频链接与说明
-   │
-   ├─demo                     # 演示录像
    ├─experiment_report        # 实验报告（含封面）
-   └─archive                  # 开发过程交接记录
+   ├─ui                       # 界面设计资料
+   │     ui_design.md         # 界面设计规范
+   │     ui_v3_foundation.md  # Web 组件与样式用法
+   │     ui_v3_mockup.html    # 第三版界面样稿
+   └─archive                  # 旧版样稿、验收录像、提交记录和开发交接记录
 ```
 
 `db/Dockerfile` 把 `db/init` 复制进 postgres 镜像的 `/docker-entrypoint-initdb.d`，只在数据卷首次初始化时执行（见 Q16）。
@@ -2196,7 +2196,7 @@ class WithdrawApproveRaceTest extends IntegrationTestBase {
 }
 ```
 
-`TestDatabase` 负责提供数据库服务器（Testcontainers 启动的 `postgres:16-alpine` 容器，整个测试进程共用一个；或环境变量指定的服务器），并新建随机命名的临时库：继承 `IntegrationTestBase` 的测试类共用一个库，`IntegrationTestBase` 在每个用例开始前清空并重放演示数据；`CoreWorkflowIntegrationTest`、`DemoDataTest`、`AdminTemplateStatsTest` 各用一个独立的库。`AdminTemplateStatsTest` 结束时立即删库；`DemoDataTest` 结束时关闭自己的 Spring 上下文，它的库和其余临时库在测试进程退出时删除。前端用 Vitest 测试金额转换函数（`yuanToCents` 的边界输入）。演示视频按上表顺序录制 T01、T05、T07、T10、T12、T13，视频链接与操作说明写在 `docs/demo_video.md`。
+`TestDatabase` 负责提供数据库服务器（Testcontainers 启动的 `postgres:16-alpine` 容器，整个测试进程共用一个；或环境变量指定的服务器），并新建随机命名的临时库：继承 `IntegrationTestBase` 的测试类共用一个库，`IntegrationTestBase` 在每个用例开始前清空并重放演示数据；`CoreWorkflowIntegrationTest`、`DemoDataTest`、`AdminTemplateStatsTest` 各用一个独立的库。`AdminTemplateStatsTest` 结束时立即删库；`DemoDataTest` 结束时关闭自己的 Spring 上下文，它的库和其余临时库在测试进程退出时删除。前端用 Vitest 测试金额转换函数（`yuanToCents` 的边界输入）。演示时可按上表顺序选取 T01、T05、T07、T10、T12、T13。旧版用章审批的录像与操作说明见 `docs/archive/demo_video.md`。
 
 ## Q18：增强功能是如何实现的？
 
