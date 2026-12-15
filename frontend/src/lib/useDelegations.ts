@@ -39,6 +39,8 @@ export function useDelegations(options: Options) {
     listError: '', candidateError: '', error: '',
   })
   const form = reactive({ delegateId: null as number | null, startDate: '', endDate: '', reason: '' })
+  // 与服务端 codePointCount 一致，扩展汉字和 emoji 都按一个字符计算。
+  const reasonLength = computed(() => Array.from(form.reason.trim()).length)
   const busy = computed(() => state.loading || state.loadingCandidates || state.pending !== null)
   const maxEnd = computed(() => options.addDays(form.startDate || state.today, 89))
   const rows = computed(() => records.value
@@ -138,8 +140,7 @@ export function useDelegations(options: Options) {
     if (startDate < state.today) return '开始日期不能早于今天（上海时间）'
     if (endDate < startDate) return '结束日期不能早于开始日期'
     if (endDate > maxEnd.value) return '含首尾日期，委托最长为 90 天'
-    const length = form.reason.trim().length
-    if (length < 5 || length > 200) return '委托原因需填写 5–200 字，首尾空白不计'
+    if (reasonLength.value < 5 || reasonLength.value > 200) return '委托原因需填写 5–200 字，首尾空白不计'
     const overlap = records.value.find(r => ongoing(r) && startDate <= r.endDate && endDate >= r.startDate)
     if (overlap) return overlap.delegator.id === userId.value
       ? `与已发出的委托（${overlap.startDate} 至 ${overlap.endDate}）重叠，请调整日期`
@@ -187,5 +188,5 @@ export function useDelegations(options: Options) {
     await reload()
   }
 
-  return { state, form, rows, candidates, busy, maxEnd, changeStart, refresh, beginCreate, cancelCreate, submit, revoke }
+  return { state, form, rows, candidates, busy, maxEnd, reasonLength, changeStart, refresh, beginCreate, cancelCreate, submit, revoke }
 }

@@ -12,7 +12,7 @@ import { pickerValue, type UniPickerChangeEvent } from '@/utils/uniEvent'
 
 const ready = ref(false)
 const allowed = computed(() => canDelegate(auth.state.me))
-const { state, form, rows, candidates, busy, maxEnd, changeStart, refresh, beginCreate, cancelCreate, submit, revoke } = useDelegations({
+const { state, form, rows, candidates, busy, maxEnd, reasonLength, changeStart, refresh, beginCreate, cancelCreate, submit, revoke } = useDelegations({
   currentUser: () => auth.state.me, today: todayCN, addDays, isDateString,
   confirmRevoke: content => confirm({ title: '撤销委托', content, confirmText: '确认撤销', danger: true }),
   success: message => toast(message, 'success'),
@@ -81,7 +81,7 @@ function selectDate(field: 'startDate' | 'endDate', event: Event | UniPickerChan
               </picker>
             </view>
           </FormItem>
-          <FormItem :label="`委托原因（${form.reason.trim().length}/200）`" required>
+          <FormItem :label="`委托原因（${reasonLength}/200）`" required>
             <textarea
               v-model="form.reason" class="textarea" :maxlength="-1" :disabled="busy"
               placeholder="请填写委托原因（5–200 字）" placeholder-class="placeholder"

@@ -102,6 +102,18 @@ describe('个人审批委托', () => {
     expect(http.post.mock.calls[0][1].reason).toHaveLength(200)
   })
 
+  it('扩展汉字按一个字符统计，委托原因计数与提交校验一致', async () => {
+    const p = await editor()
+    p.form.reason = '  𠮷方出差  '
+    expect(p.reasonLength.value).toBe(4)
+    await p.submit()
+    expect(http.post).not.toHaveBeenCalled()
+    p.form.reason = '  𠮷方出差中  '
+    expect(p.reasonLength.value).toBe(5)
+    await p.submit()
+    expect(http.post.mock.calls[0][1].reason).toBe('𠮷方出差中')
+  })
+
   it('发出和收到的有效委托在最后一天仍不可重叠，已撤销记录不占用日期', async () => {
     for (const row of [record, received]) {
       const p = await editor([row, { ...record, id: 9, endDate: '2028-01-15', status: 'REVOKED' }])

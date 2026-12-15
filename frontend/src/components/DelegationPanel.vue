@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const visible = ref(false)
-const { state, form, rows, candidates, busy, maxEnd, changeStart, refresh, beginCreate, cancelCreate, submit, revoke } = useDelegations({
+const { state, form, rows, candidates, busy, maxEnd, reasonLength, changeStart, refresh, beginCreate, cancelCreate, submit, revoke } = useDelegations({
   currentUser: () => auth.me, today: todayShanghai, addDays, isDateString,
   confirmRevoke: message => confirmDialog({ title: '撤销委托', message, confirmText: '确认撤销', danger: true }),
   success: message => ElMessage.success(message),
@@ -74,7 +74,7 @@ function disableEnd(date: Date) {
             </el-form-item>
           </div>
           <p class="hint">按上海时间，从今天起可选，含首尾日期最长 90 天。</p>
-          <el-form-item :label="`委托原因（${form.reason.trim().length}/200）`" required>
+          <el-form-item :label="`委托原因（${reasonLength}/200）`" required>
             <el-input v-model="form.reason" type="textarea" :rows="3" placeholder="请填写委托原因（5–200 字）" />
           </el-form-item>
         </el-form>
