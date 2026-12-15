@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 我的申请（卡片列表），按类型、状态筛选；部门负责人 / 被授权用户可切换本部门 / 授权范围
+// 我的申请（卡片列表），按类型、状态、提交日期与关键词筛选；部门负责人 / 被授权用户可切换本部门 / 授权范围
 import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onPageScroll, onHide, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
@@ -17,6 +17,7 @@ import { usePagedList } from '@/composables/usePagedList'
 import { auth, requireLogin } from '@/stores/auth'
 import { NOTICE_EVENT } from '@/stores/notice'
 import { APP_STATUS_LABEL, APP_STATUS_ORDER, APP_TYPE_LABEL } from '@/utils/labels'
+import { isDateString, todayCN } from '@/utils/time'
 import { goDetail } from '@/utils/nav'
 import { pickerValue, type UniPickerChangeEvent } from '@/utils/uniEvent'
 
@@ -24,6 +25,10 @@ const scope = ref<ListScope>('mine')
 const type = ref<AppType | null>(null)
 const status = ref<AppStatus | null>(null)
 const keyword = ref('')
+const showDates = ref(false)
+const dateFrom = ref('')
+const dateTo = ref('')
+const hasDates = computed(() => !!dateFrom.value || !!dateTo.value)
 // 自动更新沿用上次确认的搜索词，不把输入中的文字提前提交。
 let appliedKeyword: string | null = null
 let visible = true
@@ -50,7 +55,7 @@ const scopes = computed(() => {
   if (auth.can('APP_READ_GRANTED')) r.push({ value: 'granted', label: '授权范围' })
   return r
 })
-const hasFilter = computed(() => !!type.value || !!status.value || !!keyword.value.trim())
+const hasFilter = computed(() => !!type.value || !!status.value || !!keyword.value.trim() || hasDates.value)
 
 const busy = ref(false)
 // 左滑操作权限（详情的 allowedActions）不随列表加载，用户开始左滑某条时才按需请求
@@ -63,6 +68,8 @@ const list = usePagedList<ApplicationSummary>(async (page, size) => {
     scope: currentScope, page, size, type: type.value,
     status: status.value,
     keyword: appliedKeyword,
+    from: dateFrom.value || undefined,
+    to: dateTo.value || undefined,
   })
   // 过期响应不动缓存；第一页（刷新 / 切换筛选）到达时作废已缓存的操作权限
   if (request === listRequest && page === 1) permissions.reset()
@@ -121,6 +128,8 @@ async function runAction(a: ApplicationSummary, key: string): Promise<void> {
 function selectStatus(i: number): void {
   if (status.value === statusOptions.value[i].value) return
   status.value = statusOptions.value[i].value
+  // 日期按提交时间筛选，草稿没有提交时间。
+  if (status.value === 'DRAFT') resetDates()
   reload()
 }
 const swipe = useSwipeTabs(statusIndex, () => statusOptions.value.length, selectStatus)
@@ -133,7 +142,7 @@ onHide(() => {
 function reload(): void {
   closeSwipeCells()
   appliedKeyword = keyword.value.trim() || null
-  void list.reload(JSON.stringify([scope.value, status.value, type.value, appliedKeyword]))
+  void list.reload(JSON.stringify([scope.value, status.value, type.value, appliedKeyword, dateFrom.value, dateTo.value]))
 }
 
 function setScope(s: ListScope): void {
@@ -149,8 +158,25 @@ function onType(e: Event | UniPickerChangeEvent): void {
   reload()
 }
 
+function changeDate(field: 'from' | 'to', e: Event | UniPickerChangeEvent): void {
+  const value = pickerValue(e)
+  if (status.value === 'DRAFT' || !isDateString(value)) return
+  const start = field === 'from' ? value : dateFrom.value
+  const end = field === 'to' ? value : dateTo.value
+  if (start && end && start > end) return toast('开始日期不能晚于结束日期')
+  dateFrom.value = start
+  dateTo.value = end
+  reload()
+}
+
+function resetDates(): void {
+  dateFrom.value = ''
+  dateTo.value = ''
+  showDates.value = false
+}
 
 function clearFilter(): void {
+  resetDates()
   type.value = null
   status.value = null
   keyword.value = ''
@@ -232,6 +258,20 @@ onReachBottom(() => void list.loadMore())
           @blur="searchFocus = false"
         />
       </view>
+      <view v-if="status !== 'DRAFT'" class="filter-chip date-toggle" :class="{ active: hasDates || showDates }"
+        role="button" aria-label="按提交日期筛选" hover-class="is-pressed" @tap="showDates = !showDates">
+        <uni-icons type="calendar" size="17" :color="hasDates || showDates ? 'var(--eas-sheet)' : 'var(--eas-ink-2)'" />日期
+      </view>
+    </view>
+    <view v-if="showDates && status !== 'DRAFT'" class="date-range">
+      <picker class="date-picker" mode="date" :value="dateFrom || dateTo || todayCN()" :end="dateTo || todayCN()" @change="changeDate('from', $event)">
+        <view class="date-part" hover-class="is-pressed">{{ dateFrom || '提交日期起' }}</view>
+      </picker>
+      <text>至</text>
+      <picker class="date-picker" mode="date" :value="dateTo || todayCN()" :start="dateFrom || '1900-01-01'" :end="todayCN()" @change="changeDate('to', $event)">
+        <view class="date-part" hover-class="is-pressed">{{ dateTo || '提交日期止' }}</view>
+      </picker>
+      <view class="date-clear" role="button" aria-label="清除提交日期" hover-class="is-pressed" @tap="resetDates(); reload()">清除</view>
     </view>
 
     <view class="seg status-tabs">
@@ -262,6 +302,21 @@ onReachBottom(() => void list.loadMore())
 
 /* 状态筛选一排 5–6 项：字号小一档，360 宽不挤坏 */
 .status-tabs .seg-item { font-size: var(--eas-fs-xs); }
+
+.date-toggle { margin: 0 0 0 14rpx; padding: 0 20rpx; gap: 6rpx; flex-shrink: 0; }
+.date-range {
+  display: flex;
+  align-items: center;
+  margin-bottom: 24rpx;
+  background: var(--eas-field);
+  border: 3rpx solid var(--eas-rule-strong);
+  border-radius: var(--eas-radius-control);
+  color: var(--eas-ink-2);
+  font-size: var(--eas-fs-sm);
+}
+.date-picker { flex: 1; min-width: 0; }
+.date-part, .date-clear { display: flex; align-items: center; justify-content: center; height: 88rpx; color: var(--eas-ink); }
+.date-clear { padding: 0 26rpx; color: var(--eas-primary); font-weight: 600; }
 
 /* 搜索框：field 底胶囊，聚焦墨线框 + 芥黄错版（.is-focus 全局） */
 .search {

@@ -16,7 +16,7 @@ const { ref } = require('vue')
 function loadPage(kind = 'app', response) {
   const sfc = readFileSync(resolve(root, `pages/${kind}/list.vue`), 'utf8')
   const script = /<script setup lang="ts">([\s\S]*?)<\/script>/.exec(sfc)[1]
-  const fields = kind === 'app' ? 'scope, status, statusOptions, statusIndex, selectStatus, setScope, swipe' : 'tab, switchTab'
+  const fields = kind === 'app' ? 'scope, status, statusOptions, statusIndex, selectStatus, setScope, swipe, changeDate, clearFilter, hasDates' : 'tab, switchTab'
   const expose = kind === 'notice' ? 'unreadOnly, setTab, tap' : `${fields}, keyword`
   const source = `${script}\nmodule.exports = { ${expose}, reload, list }`
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }).outputText
@@ -48,9 +48,9 @@ function loadPage(kind = 'app', response) {
     '@/lib/idem': { newIdemKey: () => 'k' },
     '@/utils/action': { runIdempotent: noop },
     '@/utils/feedback': { confirm: noop, hideLoading: noop, loading: noop, showError: noop, toast: noop },
-    '@/utils/time': { fmtDateTime: noop },
+    '@/utils/time': loadTs('utils/time.ts'),
     '@/utils/nav': { goDetail: noop, openLink: noop },
-    '@/utils/uniEvent': { pickerValue: noop },
+    '@/utils/uniEvent': loadTs('utils/uniEvent.ts'),
     '@/stores/auth': { auth: { can: () => true }, requireLogin: async () => true },
     '@/stores/notice': { NOTICE_EVENT: 'notice', notice: { applyBadge: noop, markRead: noop, markSeen: noop } },
     '@/utils/labels': {
@@ -73,6 +73,42 @@ function loadPage(kind = 'app', response) {
 
 const values = (page) => plain(page.statusOptions.value.map((o) => o.value))
 const last = (requests) => requests[requests.length - 1]
+
+test('提交日期支持单边、同日和清除，通知刷新沿用日期及已确认关键词', async () => {
+  const { page, requests, hooks, uni } = loadPage()
+  await hooks.onLoad({ type: 'PURCHASE', status: 'APPROVED' })
+  const day = '2026-11-17'
+  page.keyword.value = '设备'
+  page.changeDate('from', { detail: { value: day } })
+  assert.equal(last(requests).from, day)
+  assert.equal(last(requests).to, undefined)
+  page.changeDate('to', { detail: { value: day } })
+  const confirmed = last(requests)
+  assert.equal(confirmed.to, day)
+  assert.equal(confirmed.type, 'PURCHASE')
+  assert.equal(confirmed.status, 'APPROVED')
+  page.keyword.value = '编辑中'
+  uni.$emit('notice', [{ applicationId: 4 }])
+  assert.notEqual(last(requests), confirmed)
+  assert.deepEqual(last(requests), confirmed)
+  page.clearFilter()
+  assert.equal(last(requests).from, undefined)
+  assert.equal(last(requests).to, undefined)
+  assert.equal(page.hasDates.value, false)
+})
+
+test('无效日期或倒置区间不发请求，切换到草稿时移除提交日期', () => {
+  const { page, requests } = loadPage()
+  page.changeDate('to', { detail: { value: '2026-11-17' } })
+  page.changeDate('from', { detail: { value: '2026-11-18' } })
+  page.changeDate('from', { detail: { value: '2026-02-30' } })
+  assert.equal(requests.length, 1)
+  assert.equal(last(requests).to, '2026-11-17')
+  page.selectStatus(1)
+  assert.equal(last(requests).status, 'DRAFT')
+  assert.equal(last(requests).to, undefined)
+  assert.equal(page.hasDates.value, false)
+})
 
 test('本人范围提供草稿选项，并按所选草稿请求', () => {
   const { page, requests } = loadPage()

@@ -186,7 +186,7 @@ watch([() => props.id, () => auth.me?.id], () => {
   else { requestSeq += 1; loading.value = false; loadError.value = null }
 }, { immediate: true, flush: 'sync' })
 watch(() => notice.lastAppEvent, (event) => {
-  if (event?.applicationId === props.id) autoRefresh()
+  if (event?.applicationIds.includes(props.id)) autoRefresh()
 })
 onBeforeUnmount(() => { requestSeq += 1; submitSeq += 1 })
 

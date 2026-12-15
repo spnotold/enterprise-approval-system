@@ -1,5 +1,5 @@
 // SSE 实时通知：先用访问令牌换一次性票据，再建立 EventSource；
-// 断线后用新票据退避重连，连续失败 3 次降级为每 15 秒轮询未读数（期间每 2 分钟再试一次 SSE）。
+// 断线后用新票据退避重连，连续失败 3 次降级为每 15 秒补拉通知（期间每 2 分钟再试一次 SSE）。
 import { onBeforeUnmount, onMounted } from 'vue'
 import { api } from '@/lib/api'
 import type { NoticeEvent } from '@/lib/types'
@@ -20,8 +20,8 @@ export function useSse(onMessage: (n: NoticeEvent) => void) {
 
   function startPolling() {
     if (pollTimer !== undefined) return
-    void notice.fetchUnread()
-    pollTimer = window.setInterval(() => void notice.fetchUnread(), POLL_MS)
+    void notice.catchUp()
+    pollTimer = window.setInterval(() => void notice.catchUp(), POLL_MS)
     // 降级期间定期尝试恢复 SSE
     retryTimer = window.setInterval(() => {
       if (!es) void connect()
@@ -83,7 +83,7 @@ export function useSse(onMessage: (n: NoticeEvent) => void) {
 
   function onVisible() {
     if (document.visibilityState === 'visible') {
-      void notice.fetchUnread()
+      void notice.catchUp()
       if (!es && pollTimer === undefined && !stopped) {
         failures = 0
         void connect()
