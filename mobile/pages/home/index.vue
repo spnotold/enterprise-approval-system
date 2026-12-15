@@ -174,7 +174,7 @@ function startTemplate(t: TemplateOption): void {
     <view class="home-banner">
       <image
         class="home-banner-bg"
-        src="/static/illustrations/m-home-banner.jpg"
+        :src="'/static/illustrations/m-home-banner.jpg'"
         mode="scaleToFill"
       />
       <view class="home-banner-content">

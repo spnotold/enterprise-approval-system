@@ -95,10 +95,10 @@ function goRegister(): void {
   <view class="login" :style="{ '--top-inset': topInset }">
     <!-- 插画头：整幅铺满，状态栏区域也铺图；品牌和标题压在左上的天空上 -->
     <view class="hero">
-      <image class="hero-img" src="/static/illustrations/m-login.jpg" mode="aspectFill" />
-      <image class="leaf leaf-a" src="/static/illustrations/leaf-1.png" mode="aspectFit" />
-      <image class="leaf leaf-b" src="/static/illustrations/leaf-3.png" mode="aspectFit" />
-      <image class="leaf leaf-c" src="/static/illustrations/leaf-5.png" mode="aspectFit" />
+      <image class="hero-img" :src="'/static/illustrations/m-login.jpg'" mode="aspectFill" />
+      <image class="leaf leaf-a" :src="'/static/illustrations/leaf-1.png'" mode="aspectFit" />
+      <image class="leaf leaf-b" :src="'/static/illustrations/leaf-3.png'" mode="aspectFit" />
+      <image class="leaf leaf-c" :src="'/static/illustrations/leaf-5.png'" mode="aspectFit" />
       <view class="brand">
         <view class="seal inked"><text class="seal-char">审</text></view>
         <text class="brand-name">企业审批</text>

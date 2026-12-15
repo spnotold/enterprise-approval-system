@@ -134,7 +134,7 @@ async function submit(): Promise<void> {
   <view class="register" :style="{ '--top-inset': topInset }">
     <!-- 插画头：同一张插画换个裁切位置，矮一截；左上是返回按钮和标题 -->
     <view class="hero">
-      <image class="hero-img" src="/static/illustrations/m-login.jpg" mode="aspectFill" />
+      <image class="hero-img" :src="'/static/illustrations/m-login.jpg'" mode="aspectFill" />
       <view class="hero-head">
         <view
           class="back"
