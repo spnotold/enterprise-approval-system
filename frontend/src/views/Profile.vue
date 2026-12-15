@@ -3,6 +3,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormItemRule, type FormRules } from 'element-plus'
 import { api } from '@/lib/api'
+import DelegationPanel from '@/components/DelegationPanel.vue'
+import { canDelegate } from '@/lib/useDelegations'
 import { toApiError } from '@/lib/http'
 import { isDialogCancel, showError } from '@/lib/errors'
 import { GRANT_PERMISSION_LABEL, PERMISSION_LABEL, ROLE_LABEL, SCOPE_TYPE_LABEL } from '@/lib/labels'
@@ -159,6 +161,7 @@ async function changePassword() {
         <h1 class="sheet-title display">
           <i class="ink-glyph ink-glyph--leaf" aria-hidden="true" />个人信息
         </h1>
+        <DelegationPanel v-if="canDelegate(me)" :key="me.id" />
       </header>
 
       <div class="sheet-section">
@@ -306,6 +309,7 @@ async function changePassword() {
   margin: 0 auto;
 }
 .sheet-head {
+  flex-wrap: wrap;
   padding: 24px var(--eas-sheet-pad) 16px;
 }
 .sheet-title {

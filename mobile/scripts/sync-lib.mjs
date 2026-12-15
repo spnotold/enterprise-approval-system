@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 把 Web 端共享的接口定义、类型和金额函数原样复制到 mobile/lib。
+// 把 Web 端共享的接口定义、类型、金额函数、委托和票据识别逻辑原样复制到 mobile/lib。
 //   npm run sync-lib            复制
 //   npm run sync-lib -- --check 只检查是否与 Web 端一致（不一致时退出码为 1）
 //
-// 复制范围：types.ts、money.ts、api/*.ts（files.ts、index.ts 除外——移动端用 uni.uploadFile
+// 复制范围：types.ts、money.ts、useDelegations.ts、invoiceOcr.ts、api/*.ts（files.ts、index.ts 除外——移动端用 uni.uploadFile
 // 另行实现 lib/files.ts，并在 lib/api/index.ts 中汇总）。
 // http.ts、idem.ts 依赖 axios / crypto，移动端各自实现，不在复制范围内。
 //
@@ -32,7 +32,7 @@ if (!existsSync(srcRoot)) {
   process.exit(1)
 }
 
-const files = ['types.ts', 'money.ts']
+const files = ['types.ts', 'money.ts', 'useDelegations.ts', 'invoiceOcr.ts']
 for (const name of readdirSync(join(srcRoot, 'api')).sort()) {
   if (name.endsWith('.ts') && !EXCLUDED_API.has(name)) files.push(`api/${name}`)
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, reactive, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onHide, onLoad } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
+import { useInvoiceOcr } from '@/lib/invoiceOcr'
 import type { DupInvoiceWarning, LinkableApplication } from '@/lib/types'
 import { formatCents, sumCents } from '@/lib/money'
 import AttachmentPicker from '@/components/AttachmentPicker.vue'
@@ -17,7 +18,9 @@ import { dict } from '@/stores/dict'
 import { emptyExpense, emptyExpenseRow, expenseBody, rowKey, validateExpense, type ExpenseRow } from '@/utils/applyForms'
 import { confirm, hideLoading, loading, showError, toast } from '@/utils/feedback'
 import { goDetail } from '@/utils/nav'
-import { addDays, todayCN } from '@/utils/time'
+import { SWITCH_COLOR } from '@/utils/palette'
+import { addDays, isDateString, todayCN } from '@/utils/time'
+import { switchValue } from '@/utils/uniEvent'
 
 const form = reactive(emptyExpense())
 const fe = useFieldErrors()
@@ -38,6 +41,36 @@ const linkOptions = computed(() => [...new Map([...savedRelated.value, ...linkab
 const selectedLinks = computed(() => linkOptions.value.filter(a => form.relatedApplicationIds.includes(a.id)))
 const warnings = computed<Record<number, string>>(() => Object.fromEntries(duplicates.value.map(d => [d.attachmentId, '该票据疑似已在其他报销单中使用，请核对；仍可提交。'])))
 let initialId: number | null = null, itemMap: number[] = []
+
+const ocr = useInvoiceOcr({
+  rows: () => form.items,
+  invoices: row => row.attachments.map((attachment, j) => ({ attachment, invoiceNo: row.invoiceNos[j] })),
+  disabled: () => !ready.value || draft.busy,
+  validDate: date => {
+    const today = todayCN()
+    return isDateString(date) && date >= addDays(today, -365) && date <= today
+  },
+  apply(row, i, j, patch) {
+    const prefix = `items[${i}]`
+    if (patch.invoiceNo != null) {
+      // 换新数组，通知 AttachmentPicker 同步本地票据号，避免下次上传时覆盖回填结果。
+      const nos = [...row.invoiceNos]
+      nos[j] = patch.invoiceNo
+      row.invoiceNos = nos
+      fe.clearUnder(`${prefix}.invoices`)
+    }
+    if (patch.occurDate != null) {
+      row.occurDate = patch.occurDate
+      fe.clearField(`${prefix}.occurDate`)
+    }
+    if (patch.amountCents != null) {
+      row.amountCents = patch.amountCents
+      fe.clearField(`${prefix}.amountCents`)
+    }
+    toast(`已回填第 ${i + 1} 条明细`)
+  },
+})
+onHide(ocr.cancel)
 
 async function loadLinks(): Promise<void> {
   if (linkLoading.value) return
@@ -313,6 +346,7 @@ onLoad(async q => {
                 with-invoice-no
                 :warnings="warnings"
                 @busy="busyUploads[row.key] = $event"
+                @recognize="ocr.start(row.key, $event)"
                 @update:model-value="fe.clearUnder(`items[${i}].invoices`)"
                 @update:invoice-nos="fe.clearUnder(`items[${i}].invoices`)"
               />
@@ -339,6 +373,53 @@ onLoad(async q => {
         <button class="btn btn-primary" :disabled="!ready || draft.busy || uploading" hover-class="press-primary" :hover-stay-time="60" @tap="act(true)">提交</button>
       </view>
     </view>
+    <BottomSheet :visible="!!ocr.target" title="识别票据" @close="ocr.cancel">
+      <view v-if="ocr.target" class="ocr-panel">
+        <view class="mb">费用明细 {{ ocr.target.rowIndex + 1 }} · {{ ocr.target.name }}</view>
+        <view v-if="ocr.failure" class="banner banner-danger">
+          <view>{{ ocr.failure }}</view>
+          <view>可重试，或关闭后手动填写。</view>
+        </view>
+        <template v-else-if="ocr.review">
+          <view class="muted mb">核对后可修改，再勾选要回填的项。未勾选的保持原值。</view>
+          <view v-if="ocr.target.count > 1" class="banner banner-warning">
+            本条有 {{ ocr.target.count }} 张票据。日期和金额属于整条明细，回填金额不会累加。
+          </view>
+          <view v-for="field in ocr.review.fields" :key="field.key" class="mb">
+            <label class="ocr-choice">
+              <switch type="checkbox" :checked="field.selected" :color="SWITCH_COLOR" @change="field.selected = switchValue($event)" />
+              <text>{{ field.label }}</text>
+            </label>
+            <view v-if="ocr.target.current[field.key]" class="ocr-original">{{ field.selected ? '将替换' : '当前' }}：{{ ocr.target.current[field.key] }}</view>
+            <picker
+              v-if="field.key === 'occurDate'" mode="date" :value="field.value || todayCN()"
+              :start="addDays(todayCN(), -365)" :end="todayCN()" @change="field.value = $event.detail.value"
+            >
+              <view class="picker-value" hover-class="is-pressed" :hover-stay-time="60">
+                <text :class="{ placeholder: !field.value }">{{ field.value || '未识别，可选择日期' }}</text>
+                <uni-icons type="calendar" size="18" color="var(--eas-ink-3)" />
+              </view>
+            </picker>
+            <input
+              v-else v-model="field.value" class="input" :class="{ 'is-focus': foc === field.key }"
+              :type="field.key === 'amountCents' ? 'digit' : 'text'" :maxlength="-1"
+              placeholder="未识别，可手动填写" @focus="foc = field.key" @blur="foc = ''"
+            />
+          </view>
+          <view class="field-label">识别原文（节选）</view>
+          <text class="ocr-text" selectable>{{ ocr.review.text || '未识别到文字，可手动填写。' }}</text>
+        </template>
+        <view v-else class="muted">正在识别票据…</view>
+      </view>
+      <template #footer>
+        <view v-if="ocr.error" class="field-err mb">{{ ocr.error }}</view>
+        <view class="ocr-actions">
+          <button class="btn" hover-class="is-pressed" :hover-stay-time="60" @tap="ocr.cancel">{{ ocr.failure ? '手动填写' : '取消' }}</button>
+          <button v-if="ocr.failure" class="btn btn-primary" hover-class="press-primary" :hover-stay-time="60" @tap="ocr.retry">重试</button>
+          <button v-else-if="ocr.review" class="btn btn-primary" :disabled="!ocr.canConfirm" hover-class="press-primary" :hover-stay-time="60" @tap="ocr.confirm">确认回填</button>
+        </view>
+      </template>
+    </BottomSheet>
     <BottomSheet :visible="choosing" title="选择关联申请" @close="choosing = false">
       <view class="muted mb">可多选本人已通过的差旅与采购申请。</view>
       <view v-if="linkLoading" class="muted">加载中…</view>
@@ -357,6 +438,45 @@ onLoad(async q => {
 
 <style scoped>
 @import '../../styles/form.css';
+
+.ocr-panel {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.ocr-choice {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-height: 88rpx;
+}
+
+.ocr-original {
+  color: var(--eas-warning-text);
+  font-size: var(--eas-fs-xs);
+  margin-bottom: 12rpx;
+}
+
+.ocr-text {
+  display: block;
+  white-space: pre-wrap;
+  padding: 20rpx;
+  background: var(--eas-row-hover);
+  border-radius: var(--eas-radius-control);
+  font-size: var(--eas-fs-sm);
+}
+
+.ocr-actions {
+  display: flex;
+  gap: 24rpx;
+}
+
+.ocr-actions .btn {
+  flex: 1;
+  min-width: 0;
+}
 
 .expense-page {
   padding-bottom: calc(240rpx + env(safe-area-inset-bottom));

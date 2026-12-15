@@ -77,6 +77,7 @@ public class FlowEngine {
     private final SysUserMapper userMapper;
     private final FlowQueryMapper flowQueryMapper;
     private final ApproverResolver resolver;
+    private final DelegationService delegations;
     private final ConditionEvaluator evaluator;
     private final List<BizHandler> handlers;
     private final NotificationService notifyService;
@@ -90,6 +91,9 @@ public class FlowEngine {
     /** 一个节点的规划结果：条件是否成立、解析出的审批人 */
     record PlannedNode(int seq, NodeDef def, Boolean conditionResult, boolean effective, String conditionText,
                        ApproverResolver.Resolution resolution, String error) {
+        PlannedNode withResolution(ApproverResolver.Resolution resolved) {
+            return new PlannedNode(seq, def, conditionResult, effective, conditionText, resolved, error);
+        }
     }
 
     @Transactional
@@ -204,14 +208,23 @@ public class FlowEngine {
             throw new BizException(ErrorCode.BIZ_RULE, errors.get(0), errors.stream()
                     .map(m -> new edu.zju.eas.response.FieldError(null, "FLOW_APPROVER_UNRESOLVED", m)).toList());
         }
+        // 所有节点（包括后续才激活的节点）共用一次委托查询；激活和管理转办不再解析委托。
+        var active = delegations.activeFor(assigneeIds(result));
+        if (!active.isEmpty()) {
+            result.replaceAll(p -> p.resolution() == null ? p
+                    : p.withResolution(p.resolution().withDelegations(active, applicantId)));
+        }
         return result;
+    }
+
+    private static List<Long> assigneeIds(List<PlannedNode> plan) {
+        return plan.stream().filter(p -> p.resolution() != null)
+                .flatMap(p -> p.resolution().assignees().stream()).distinct().toList();
     }
 
     private Map<String, Object> snapshot(ProcessTemplate tpl, ProcessTemplateVersion ver, BizHandler.SubmitData data,
                                          List<PlannedNode> plan) {
-        Map<Long, UserBrief> briefs = users.briefs(plan.stream()
-                .filter(p -> p.resolution() != null)
-                .flatMap(p -> p.resolution().assignees().stream()).toList());
+        Map<Long, UserBrief> briefs = users.briefs(assigneeIds(plan));
         List<Map<String, Object>> nodes = new ArrayList<>();
         for (PlannedNode p : plan) {
             Map<String, Object> n = new LinkedHashMap<>();
@@ -278,8 +291,7 @@ public class FlowEngine {
         }
         BizHandler.SubmitData data = handler(app.getType()).previewVariables(app);
         List<PlannedNode> plan = plan(ver, data, u.id(), applicant.getDeptId(), true);
-        Map<Long, UserBrief> briefs = users.briefs(plan.stream().filter(p -> p.resolution() != null)
-                .flatMap(p -> p.resolution().assignees().stream()).toList());
+        Map<Long, UserBrief> briefs = users.briefs(assigneeIds(plan));
         List<PathPreview.Node> nodes = plan.stream().map(p -> new PathPreview.Node(p.seq(), p.def().getName(),
                 p.def().modeOrDefault(), p.effective(), p.conditionText(),
                 p.resolution() == null ? null : briefs.get(p.resolution().first()),

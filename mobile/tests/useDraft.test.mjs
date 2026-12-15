@@ -121,3 +121,10 @@ test('草稿类型不匹配不进入编辑', async () => {
   await assert.rejects(d.load(1), /类型与当前表单不匹配/)
   assert.equal(d.draft.id, null)
 })
+
+test('路径预览保留受托人姓名和委托说明', async () => {
+  const h = harness(), draft = h.useDraft('purchase')
+  h.setPreview({ errors: [], nodes: [{ name: '财务审批', effective: true, mode: 'SINGLE', assignee: { realName: '李研' }, resolveNote: '吴审委托李研审批' }] })
+  await draft.submit({ title: '采购申请' })
+  assert.match(h.confirmations[0].content, /财务审批（李研）\n吴审委托李研审批/)
+})

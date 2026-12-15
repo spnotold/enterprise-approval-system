@@ -43,6 +43,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: AttachmentMeta[]]
   'update:invoiceNos': [value: string[]]
   busy: [value: boolean]
+  recognize: [fileId: number]
 }>()
 
 interface Pending {
@@ -239,6 +240,11 @@ onUnmounted(() => {
         @blur="focusedNo = -1"
       />
       <view v-else-if="withInvoiceNo && nos[i]" class="muted">票据号：{{ nos[i] }}</view>
+      <view
+        v-if="withInvoiceNo && !readonly && refType === 'EXPENSE_INVOICE' && ALLOWED_TYPES.includes(m.contentType)"
+        class="link-btn" hover-class="is-pressed" :hover-stay-time="60"
+        @tap="emit('recognize', m.id)"
+      >识别票据</view>
       <view v-if="warnings[m.id]" class="att-warn">{{ warnings[m.id] }}</view>
     </view>
 

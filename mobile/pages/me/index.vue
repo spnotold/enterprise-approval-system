@@ -4,6 +4,7 @@ import NoticeBanner from '@/components/NoticeBanner.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api } from '@/lib/api'
+import { canDelegate } from '@/lib/useDelegations'
 import AdminNotice from '@/components/AdminNotice.vue'
 import { auth, requireLogin } from '@/stores/auth'
 import { notice } from '@/stores/notice'
@@ -84,6 +85,10 @@ async function logout(): Promise<void> {
       </view>
       <view v-if="!adminOnly" class="row-item" hover-class="is-pressed" :hover-stay-time="60" @tap="go('/pages/stats/index')">
         <text class="flex1">统计报表</text>
+        <view class="chevron" />
+      </view>
+      <view v-if="canDelegate(me)" class="row-item" hover-class="is-pressed" :hover-stay-time="60" @tap="go('/pages/me/delegations')">
+        <text class="flex1">审批委托</text>
         <view class="chevron" />
       </view>
       <view class="row-item" hover-class="is-pressed" :hover-stay-time="60" @tap="go('/pages/me/password')">
