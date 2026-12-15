@@ -177,7 +177,7 @@ mobile
 
 # 3 数据库设计
 
-数据库共 35 张表，按用途分为三组：组织与权限、模板与流程、业务明细与附件。全部表结构由 Flyway 脚本创建，不手工改库。
+数据库共 36 张表，按用途分为三组：组织与权限、模板与流程、业务明细与附件。全部表结构由 Flyway 脚本创建，不手工改库。
 
 ## 3.1 E-R 图
 
@@ -209,6 +209,8 @@ erDiagram
   sys_user ||--o{ application : "申请人"
   department ||--o{ application : "申请部门"
   application |o--o{ application : "重新提交来源"
+  sys_user ||--o{ approval_delegation : "发起委托"
+  sys_user ||--o{ approval_delegation : "接受委托"
   application ||--|| flow_instance : "实例快照"
   flow_instance ||--o{ flow_node_instance : "节点"
   flow_node_instance ||--o{ approval_task : "待办"
@@ -265,6 +267,7 @@ erDiagram
 | flow_instance | 流程实例 | application_id UK；snapshot JSONB |
 | flow_node_instance | 节点实例 | UK(flow_instance_id, seq)；status；assignee_id；部分唯一索引保证同一实例只有一个 ACTIVE 节点 |
 | approval_task | 待办 | status ∈ PENDING / APPROVED / REJECTED / CANCELED / TRANSFERRED；每个节点同一审批人至多一个 PENDING |
+| approval_delegation | 个人限期审批委托 | delegator_id、delegate_id、start_date、end_date、reason、created_at、revoked_at；撤销保留历史 |
 | assignee_history | 节点审批人变更记录 | node_instance_id、from_task_id、to_task_id、from_user_id、to_user_id、reason、operator_id、created_at；转办时写入，只追加 |
 | approval_log | 审批日志 | 操作人、动作、意见、前后状态、模板版本号；部分唯一索引 UNIQUE(task_id, action) WHERE task_id IS NOT NULL，同一待办的批准 / 驳回只能记一次；只追加 |
 | audit_log | 管理审计日志 | 动作、目标、before_data / after_data、原因、IP；只追加 |
@@ -2118,6 +2121,7 @@ Flyway 脚本：
 | `V4__seed_builtin_templates.sql` | 三个内置模板 |
 | `V5__allow_incomplete_draft_details.sql` | 去掉线上报价链接、单一来源说明、无票原因三条 CHECK，让草稿可以保存未填完的内容；这些规则改由提交校验执行 |
 | `V6__quote_date_and_remarks.sql` | 报价表加 `quote_date`，采购单、报销单加 `remark`；报价日期允许为空（草稿），提交时校验 |
+| `V7__approval_delegation.sql` | 新增个人委托表与审批资格视图，将节点解析说明扩为 `TEXT`，容纳多人委托信息 |
 | `db/demo/R__seed_demo.sql` | 演示账号、两个自定义模板、数据范围授权；仅 `demo` profile 加载 |
 
 种子脚本可重复执行，基础数据用 `ON CONFLICT DO NOTHING`。初始化部门为研发部、市场部、财务部、总经办，演示账号统一初始密码 `Demo@2026`（以 BCrypt 哈希写入）：
