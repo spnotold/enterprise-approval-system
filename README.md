@@ -4,7 +4,7 @@
 
 作者：李宇航
 
-使用说明见[使用手册](docs/user_guide.md)，测试结果见[测试报告](docs/test_report.md)。
+使用说明见[使用手册](docs/user_guide.md)，测试结果见[测试报告](docs/test_report.md)。演示增强功能：[用一张模拟报销单体验票据 OCR、确认回填和限期审批委托](docs/demo/ocr-delegation.md)。
 
 ## 技术栈
 
@@ -13,6 +13,7 @@
 | 后端 | Java 17、Spring Boot 3.3、Spring Security 6 + JWT、MyBatis-Plus 3.5、Flyway 10 |
 | 数据库 | PostgreSQL 16 |
 | 文件存储 | MinIO（私有桶，后端鉴权后转发） |
+| 票据识别 | Tesseract（中英文）、PDFBox |
 | Web 前端 | Vue 3.4、TypeScript 5、Vite 5、Element Plus 2、Pinia 2、Vue Router 4、ECharts 5、axios |
 | 移动端 | uni-app（Vue 3 + TypeScript）、uni-ui、uCharts |
 | 部署 | Docker Compose、Nginx |
@@ -54,6 +55,8 @@ enterprise-approval-system
 ## 本地开发
 
 环境要求：JDK 17、Maven 3.9、Node.js 20、Docker。
+
+直接用 Maven 运行后端时，图片和扫描件识别需安装 Tesseract 及中英文语言包（Debian / Ubuntu：`sudo apt install tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng`），用 `tesseract --list-langs` 确认有 `chi_sim` 和 `eng`。Docker 后端镜像已包含这些依赖；旧版更新时保留数据卷，执行 `docker compose up -d --build` 即可，委托表由 Flyway 自动创建。
 
 1. 启动依赖服务（数据库、MinIO、Mailpit）。`docker-compose.dev.yml` 把它们的端口发布到本机 `127.0.0.1`（PostgreSQL 5432、MinIO 9000、SMTP 1025，被占用时在 `.env` 中设置 `DEV_PG_PORT`、`DEV_MINIO_PORT`、`DEV_SMTP_PORT`）：
 
