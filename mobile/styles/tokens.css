@@ -1,4 +1,4 @@
-/* 设计 token（见 docs/ui/ui_design.md 第三版「套色」第 9 节）：页面与组件只用这些变量，不写死色值。
+/* 设计 token（见 docs/02-设计文档/界面/ui_design.md 第三版「套色」第 9 节）：页面与组件只用这些变量，不写死色值。
    颜色和网页端 frontend/src/styles/tokens.css 同一套；尺寸按 750rpx 设计宽度换算（1px ≈ 2rpx）。
    JS 里要用的颜色（图表、switch 的 color 属性）在 utils/palette.ts，改色时两处一起改。 */
 page {
