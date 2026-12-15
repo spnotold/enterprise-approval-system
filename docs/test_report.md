@@ -1,5 +1,14 @@
 # 测试报告
 
+## 票据识别与审批委托专项回归
+
+以下为两项增强功能合入主线时的结果；后面各节保留早期版本的测试记录。手工演示见[报销与委托](demo/ocr-delegation.md)。
+
+- 后端：`mvn test -Deas.ocr.live=true`（PostgreSQL 16、Tesseract、`chi_sim`、`eng`、DejaVu Sans、Noto Sans CJK SC）。`InvoiceParserTest`、`InvoiceTextExtractorTest`、`InvoiceOcrApiTest` 共 32 项，覆盖真实图片识别、扫描件和文本 PDF、含税金额优先、模糊字段留空、权限与超时。默认不加该参数时跳过依赖本机引擎和字体的 1 项。
+- 流程：`DelegationIntegrationTest` 和 `DelegatedCountersignTest` 共 22 项。包括并发创建、日期边界、禁止自审、转委托与重复投票、委托到期或撤销不改历史、多人委托的会签与或签。
+- 交互：Web 与移动端覆盖只回填勾选项、编辑校验、取消与过期响应、委托创建与撤销、审批路径说明。两端共享文件一致性、类型检查、Web lint、Web / H5 / 微信小程序构建通过。
+- 结果：后端全量 159 项，Web 260 项，移动端 100 项，共 **519 项通过**。另用 Docker Compose 从 V6 升级到 V7，在保留数据的环境中实测上述联合演示，未计入自动化用例数。
+
 ## 1. 测试环境与运行方式
 
 | 项目 | 说明 |

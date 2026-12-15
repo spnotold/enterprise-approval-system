@@ -177,7 +177,7 @@ mobile
 
 # 3 数据库设计
 
-数据库共 35 张表，按用途分为三组：组织与权限、模板与流程、业务明细与附件。全部表结构由 Flyway 脚本创建，不手工改库。
+数据库共 36 张表，按用途分为三组：组织与权限、模板与流程、业务明细与附件。全部表结构由 Flyway 脚本创建，不手工改库。
 
 ## 3.1 E-R 图
 
@@ -209,6 +209,8 @@ erDiagram
   sys_user ||--o{ application : "申请人"
   department ||--o{ application : "申请部门"
   application |o--o{ application : "重新提交来源"
+  sys_user ||--o{ approval_delegation : "发起委托"
+  sys_user ||--o{ approval_delegation : "接受委托"
   application ||--|| flow_instance : "实例快照"
   flow_instance ||--o{ flow_node_instance : "节点"
   flow_node_instance ||--o{ approval_task : "待办"
@@ -265,6 +267,7 @@ erDiagram
 | flow_instance | 流程实例 | application_id UK；snapshot JSONB |
 | flow_node_instance | 节点实例 | UK(flow_instance_id, seq)；status；assignee_id；部分唯一索引保证同一实例只有一个 ACTIVE 节点 |
 | approval_task | 待办 | status ∈ PENDING / APPROVED / REJECTED / CANCELED / TRANSFERRED；每个节点同一审批人至多一个 PENDING |
+| approval_delegation | 个人限期审批委托 | delegator_id、delegate_id、start_date、end_date、reason、created_at、revoked_at；撤销保留历史 |
 | assignee_history | 节点审批人变更记录 | node_instance_id、from_task_id、to_task_id、from_user_id、to_user_id、reason、operator_id、created_at；转办时写入，只追加 |
 | approval_log | 审批日志 | 操作人、动作、意见、前后状态、模板版本号；部分唯一索引 UNIQUE(task_id, action) WHERE task_id IS NOT NULL，同一待办的批准 / 驳回只能记一次；只追加 |
 | audit_log | 管理审计日志 | 动作、目标、before_data / after_data、原因、IP；只追加 |
@@ -921,7 +924,12 @@ public class FlowEngine {
 | GET | `/api/tasks/pending`、`/api/tasks/done` | `TASK_HANDLE` | 待办、已办 |
 | POST | `/api/tasks/{taskId}/approve` | 当前审批人 + 幂等键 | 批准 |
 | POST | `/api/tasks/{taskId}/reject` | 当前审批人 + 幂等键 | 驳回，理由必填 |
+| GET | `/api/me/delegations/candidates` | `TASK_HANDLE`，非管理员 | 同部门可受托人 |
+| GET | `/api/me/delegations` | `TASK_HANDLE`，非管理员 | 本人发出或收到的委托 |
+| POST | `/api/me/delegations` | `TASK_HANDLE`，非管理员 | 创建限期委托 |
+| POST | `/api/me/delegations/{id}/revoke` | 委托发起人 | 撤销未到期委托，不改写已提交的流程 |
 | POST | `/api/files` | 登录（限流） | 上传附件 |
+| POST | `/api/files/{id}/invoice-ocr` | 本人的临时或草稿报销票据 | 读取票号、日期、金额（分）和原文节选，不修改单据 |
 | GET | `/api/files/{id}/content` | 可读附件 | 预览 / 下载 |
 | GET | `/api/notifications/unread-count` | 登录 | 未读数 |
 | POST | `/api/notifications/{id}/read` | 本人通知 | 标记已读 |
@@ -1467,11 +1475,12 @@ public class FileService {
 | 财务统计 | — | — | G | G | — |
 | 企业范围查询与统计 | — | — | — | G | — |
 | 用户、部门、角色、授权、模板管理 | — | — | — | — | ✓ |
+| 个人审批委托 | ✓ | ✓ | ✓ | ✓ | — |
 | 转办 | — | — | — | — | ✓（需填原因） |
 | 修改、删除审批日志与审计日志 | — | — | — | — | — |
 | 读取、标记他人通知 | — | — | — | — | — |
 
-员工一栏的 A 来自模板的“指定用户”规则：管理员可以把某个普通员工设为节点审批人（例如设备借用流程里负责登记设备的行政员工），他在被分配到待办时才能查看并处理这张单，任务以外的申请仍然看不到。所以 `EMPLOYEE` 角色也带 `TASK_HANDLE` 权限点，它只开放“待办 / 已办”入口，能批哪张单仍由具体待办决定。
+员工一栏的 A 可以来自生效中的个人委托，也可以来自模板的“指定用户”规则：管理员可以把某个普通员工设为节点审批人（例如设备借用流程里负责登记设备的行政员工），他在被分配到待办时才能查看并处理这张单，任务以外的申请仍然看不到。所以 `EMPLOYEE` 角色也带 `TASK_HANDLE` 权限点，它只开放“待办 / 已办”入口，能批哪张单仍由具体待办决定。
 
 一人兼任多个角色时（如钱会计同时是财务部负责人和财务审批人），功能权限取各角色权限点的并集；数据范围按每个角色和每条授权分别求值，再取并集，例如本人负责部门的申请加上被授权部门的申请。审批不参与这种合并，能批哪张单始终只看具体待办：钱会计以部门负责人身份拿到的待办，不会因为他也是财务审批人而能处理财务节点上分配给吴审的待办。
 
@@ -2112,6 +2121,7 @@ Flyway 脚本：
 | `V4__seed_builtin_templates.sql` | 三个内置模板 |
 | `V5__allow_incomplete_draft_details.sql` | 去掉线上报价链接、单一来源说明、无票原因三条 CHECK，让草稿可以保存未填完的内容；这些规则改由提交校验执行 |
 | `V6__quote_date_and_remarks.sql` | 报价表加 `quote_date`，采购单、报销单加 `remark`；报价日期允许为空（草稿），提交时校验 |
+| `V7__approval_delegation.sql` | 新增个人委托表与审批资格视图，将节点解析说明扩为 `TEXT`，容纳多人委托信息 |
 | `db/demo/R__seed_demo.sql` | 演示账号、两个自定义模板、数据范围授权；仅 `demo` profile 加载 |
 
 种子脚本可重复执行，基础数据用 `ON CONFLICT DO NOTHING`。初始化部门为研发部、市场部、财务部、总经办，演示账号统一初始密码 `Demo@2026`（以 BCrypt 哈希写入）：
@@ -2200,7 +2210,10 @@ class WithdrawApproveRaceTest extends IntegrationTestBase {
 
 ## Q18：增强功能是如何实现的？
 
-以下三项为【增强】，基础流程不依赖它们。
+增强功能不改变基础流程的权限和校验规则。可用[一张报销单](demo/ocr-delegation.md)演示以下两项：
+
+- 票据 OCR：识别前校验上传人、票据用途和关联申请的草稿状态，从私有存储读取附件。文本 PDF 优先提取文字；图片和扫描件交给本地 Tesseract。接口返回识别文字和候选字段，不写入报销单。申请人核对后才将票号填入对应附件，把日期和金额填入所属明细。保存和提交仍使用原有校验、按分汇总和重复票据检测。
+- 个人审批委托：先按模板和替代规则确定原审批人，再依据提交当日生效的委托替换为同部门受托人。路径预览和提交使用相同规则；提交时将实际审批人和委托说明写入快照，后续激活不再重新查找委托。自审、失效或同节点重复投票时保留原审批人，不能用一份签名替代多票。撤销只对以后提交的申请生效，管理员转办则是对指定待办进行改派。
 
 会签 / 或签：节点 `mode` 可选 `COUNTERSIGN`（会签，全部同意才通过，任一驳回即驳回）或 `OR_SIGN`（或签，任一人处理即决定节点结果，其余待办自动取消）。节点激活时为每个审批人创建待办，节点实例记录 `required_count`、`approved_count`。批准的加锁顺序与普通节点一致，先申请、后待办：① 用条件更新锁住申请行，校验状态、`version`、当前节点和禁止自审，但不改 `version`；② 完成本人的 PENDING 待办；③ 原子地累加节点计数：
 

@@ -101,6 +101,13 @@
       }
     },
     {
+      "path": "pages/me/delegations",
+      "style": {
+        "navigationBarTitleText": "审批委托",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
       "path": "pages/me/password",
       "style": {
         "navigationBarTitleText": "修改密码"

@@ -5,6 +5,7 @@ import { computed, onMounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { Plus, WarningFilled } from '@element-plus/icons-vue'
 import { useDictStore } from '@/stores/dict'
+import { ALLOWED_TYPES } from '@/lib/api/files'
 import { sumCents } from '@/lib/money'
 import { addDays, todayShanghai } from '@/lib/datetime'
 import { APP_STATUS_LABEL } from '@/lib/labels'
@@ -15,10 +16,12 @@ import MoneyText from './MoneyText.vue'
 import AttachmentUploader from './AttachmentUploader.vue'
 
 const items = defineModel<ExpenseItemDraft[]>({ required: true })
+const emit = defineEmits<{ recognize: [rowKey: number, fileId: number] }>()
 
 const props = withDefaults(
   defineProps<{
     readonly?: boolean
+    ocrDisabled?: boolean
     error?: (path: string) => string | undefined
     prefix?: string
     maxRows?: number
@@ -248,15 +251,21 @@ function typeName(r: object): string {
                 >
                   <template #extra="{ file }">
                     <div class="invoice-extra">
-                      <el-input
-                        v-if="invoiceOf(row, file.id)"
-                        :model-value="invoiceOf(row, file.id)?.invoiceNo ?? ''"
-                        @update:model-value="setInvoiceNo(row, file.id, $event)"
-                        size="small"
-                        maxlength="64"
-                        placeholder="票据号（可选）"
-                        class="invoice-no"
-                      />
+                      <div v-if="invoiceOf(row, file.id)" class="invoice-entry">
+                        <el-input
+                          :model-value="invoiceOf(row, file.id)?.invoiceNo ?? ''"
+                          @update:model-value="setInvoiceNo(row, file.id, $event)"
+                          size="small"
+                          maxlength="64"
+                          placeholder="票据号（可选）"
+                          class="invoice-no"
+                        />
+                        <el-button
+                          v-if="ALLOWED_TYPES.includes(file.contentType)"
+                          link type="primary" :disabled="ocrDisabled"
+                          @click="emit('recognize', asRow(row).key, file.id)"
+                        >识别票据</el-button>
+                      </div>
                       <div v-if="suspected(invoiceOf(row, file.id))" class="dup-hint">
                         <el-icon><WarningFilled /></el-icon>
                         <span>
@@ -378,7 +387,15 @@ function typeName(r: object): string {
   gap: 2px;
   margin-top: 2px;
 }
+.invoice-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .invoice-no {
+  flex: 1 1 140px;
+  min-width: 0;
   max-width: 220px;
 }
 .dup-tag {

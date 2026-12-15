@@ -2,7 +2,9 @@
 // 报销申请：关联申请（或独立报销说明）、费用明细（默认 3 行，提交前剔除全空行）、票据、即时合计（规则见设计文档 Q7）
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { api } from '@/lib/api'
+import { useInvoiceOcr } from '@/lib/invoiceOcr'
 import type { DupInvoiceWarning, ExpenseSaveRequest, LinkableApplication } from '@/lib/types'
 import { useDraftForm } from '@/composables/useDraftForm'
 import { provideUploadTracker } from '@/lib/fileView'
@@ -221,6 +223,45 @@ const draft = useDraftForm<ExpenseModel>({
 
 const { model, fe } = draft
 const uploading = provideUploadTracker()
+// draft.submitting 只覆盖最后的提交请求，预览审批路径和确认期间也不再允许回填。
+const submitting = ref(false)
+async function submitExpense() {
+  if (submitting.value) return
+  submitting.value = true
+  try {
+    await draft.submit()
+  } finally {
+    submitting.value = false
+  }
+}
+
+const ocrDisabled = computed(() => draft.loading.value || draft.saving.value || submitting.value || draft.deleting.value)
+const ocr = useInvoiceOcr({
+  rows: () => model.value.items,
+  invoices: row => row.invoices,
+  disabled: () => ocrDisabled.value,
+  validDate: date => {
+    const today = todayShanghai()
+    return isDateString(date) && date >= addDays(today, -365) && date <= today
+  },
+  apply(row, i, j, patch) {
+    const prefix = `items[${i}]`
+    if (patch.invoiceNo != null) {
+      row.invoices[j].invoiceNo = patch.invoiceNo
+      fe.clear(`${prefix}.invoices[${j}].invoiceNo`)
+    }
+    if (patch.occurDate != null) {
+      row.occurDate = patch.occurDate
+      fe.clear(`${prefix}.occurDate`)
+    }
+    if (patch.amountCents != null) {
+      row.amountCents = patch.amountCents
+      fe.clear(`${prefix}.amountCents`)
+    }
+    ElMessage.success(`已回填第 ${i + 1} 条明细`)
+  },
+})
+
 onMounted(() => {
   void draft.load()
   void loadLinkable()
@@ -245,14 +286,14 @@ const selectedRelated = computed(() =>
     :load-error="draft.loadError.value"
     :dirty="draft.dirty.value"
     :saving="draft.saving.value"
-    :submitting="draft.submitting.value"
+    :submitting="submitting"
     :deleting="draft.deleting.value"
     :uploading="uploading"
     :can-delete="draft.id.value != null"
     :errors="fe.summary.value"
     :labels="LABELS"
     @save="draft.saveDraft"
-    @submit="draft.submit"
+    @submit="submitExpense"
     @delete="draft.removeDraft"
   >
     <template #header-extra>
@@ -341,13 +382,71 @@ const selectedRelated = computed(() =>
           :title="`有 ${duplicates.length} 张票据疑似已在其他报销单中使用，仍可提交，由财务审核判断`"
           style="margin-bottom: 8px"
         />
-        <ExpenseItemTable v-model="model.items" :error="err" :duplicates="duplicates" />
+        <ExpenseItemTable
+          v-model="model.items" :error="err" :duplicates="duplicates"
+          :ocr-disabled="ocrDisabled" @recognize="ocr.start"
+        />
       </section>
     </el-form>
   </FormShell>
+
+  <el-dialog :model-value="!!ocr.target" title="识别票据" width="min(540px, 94vw)" top="6vh" append-to-body @close="ocr.cancel">
+    <div v-if="ocr.target" class="ocr-panel">
+      <strong>费用明细 {{ ocr.target.rowIndex + 1 }} · {{ ocr.target.name }}</strong>
+      <el-alert v-if="ocr.failure" type="error" :closable="false" :title="ocr.failure" description="可重试，或关闭后手动填写。" />
+      <template v-else-if="ocr.review">
+        <div>核对后可修改，再勾选要回填的项。未勾选的保持原值。</div>
+        <el-alert
+          v-if="ocr.target.count > 1" type="warning" :closable="false"
+          :title="`本条有 ${ocr.target.count} 张票据。日期和金额属于整条明细，回填金额不会累加。`"
+        />
+        <div v-for="field in ocr.review.fields" :key="field.key">
+          <div class="ocr-label">
+            <el-checkbox v-model="field.selected">{{ field.label }}</el-checkbox>
+            <span v-if="ocr.target.current[field.key]" class="small text-warning">{{ field.selected ? '将替换' : '当前' }}：{{ ocr.target.current[field.key] }}</span>
+          </div>
+          <el-input
+            v-model="field.value" :aria-label="field.label"
+            :inputmode="field.key === 'amountCents' ? 'decimal' : 'text'"
+            :placeholder="field.key === 'occurDate' ? '未识别，请按 YYYY-MM-DD 填写' : '未识别，可手动填写'"
+          />
+        </div>
+        <div v-if="ocr.error" class="field-error-msg" role="alert">{{ ocr.error }}</div>
+        <strong>识别原文（节选）</strong>
+        <div class="ocr-text" tabindex="0">{{ ocr.review.text || '未识别到文字，可手动填写。' }}</div>
+      </template>
+      <div v-else role="status" class="muted">正在识别票据…</div>
+    </div>
+    <template #footer>
+      <el-button @click="ocr.cancel">{{ ocr.failure ? '手动填写' : '取消' }}</el-button>
+      <el-button v-if="ocr.failure" type="primary" @click="ocr.retry">重试</el-button>
+      <el-button v-else-if="ocr.review" type="primary" :disabled="!ocr.canConfirm" @click="ocr.confirm">确认回填</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>
+.ocr-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.ocr-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.ocr-text {
+  white-space: pre-wrap;
+  max-height: 20vh;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: var(--eas-radius-control);
+  background: var(--eas-row-hover);
+  line-height: 1.6;
+}
 .expense-form {
   display: flex;
   flex-direction: column;

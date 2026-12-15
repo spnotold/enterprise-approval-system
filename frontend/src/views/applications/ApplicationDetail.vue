@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import type { ActionResult, AppAction, ApplicationDetail, FlowView } from '@/lib/types'
 import { APP_STATUS_LABEL, LOG_ACTION_LABEL } from '@/lib/labels'
 import { fmtDateTime } from '@/lib/datetime'
+import { pathPreviewMessage } from '@/lib/pathPreview'
 import { ApiError, errorText, isServerError, showError, toApiError } from '@/lib/errors'
 import { useAction } from '@/composables/useAction'
 import { useApplicationContext } from '@/composables/applicationContext'
@@ -204,9 +205,17 @@ async function ownerOperation(action: 'WITHDRAW' | 'SUBMIT' | 'COPY' | 'DELETE')
   acting.value = action // 在二次确认期间也禁止重复打开。
   const generation = sessionGeneration()
   try {
+    const route = router.currentRoute.value
+    const preview = action === 'SUBMIT' ? await api.applications.pathPreview(snapshot.id).catch(() => null) : null
+    if (route !== router.currentRoute.value || generation !== sessionGeneration() || !ownerAction(action)) return
     const confirmations = {
       WITHDRAW: { title: '撤回申请', message: `确定撤回 ${snapshot.appNo}？撤回后所有待办将失效，本单不能继续审批；可复制为新草稿重新提交。`, confirmText: '撤回', danger: true },
-      SUBMIT: { title: '提交申请', message: `确定提交 ${snapshot.appNo}？提交后业务内容和附件将锁定，并按流程分配审批人。`, confirmText: '提交' },
+      SUBMIT: {
+        title: '提交申请', confirmText: '提交',
+        message: preview
+          ? pathPreviewMessage(preview, `提交 ${snapshot.appNo} 后内容和附件将锁定，审批路径如下：`)
+          : `确定提交 ${snapshot.appNo}？审批路径暂不可用，提交时会重新校验。提交后内容和附件将锁定。`,
+      },
       COPY: { title: '复制并修改', message: `将以 ${snapshot.appNo} 为来源生成一张新草稿，业务内容和附件一并复制，原单审批历史保持不变。`, confirmText: '复制' },
       DELETE: { title: '删除草稿', message: `确定删除草稿 ${snapshot.appNo}？删除后不可恢复。`, confirmText: '删除', danger: true },
     }
