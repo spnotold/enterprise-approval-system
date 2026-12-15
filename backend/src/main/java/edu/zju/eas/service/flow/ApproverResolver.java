@@ -4,6 +4,7 @@ import edu.zju.eas.model.org.Department;
 import edu.zju.eas.model.org.SysUser;
 import edu.zju.eas.model.template.ApproverRule;
 import edu.zju.eas.model.template.NodeDef;
+import edu.zju.eas.repository.DelegationMapper;
 import edu.zju.eas.repository.DepartmentMapper;
 import edu.zju.eas.repository.FlowQueryMapper;
 import edu.zju.eas.repository.SysUserMapper;
@@ -13,9 +14,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 把节点规则解析为具体审批人。解析结果是申请人本人、或规则无法解析出有效审批人（部门未设负责人、
@@ -38,6 +41,23 @@ public class ApproverResolver {
     public record Resolution(List<Long> assignees, int requiredCount, String note) {
         public Long first() {
             return assignees.get(0);
+        }
+
+        /** 预留全部原审批人的席位；按原顺序至多替换一次，冲突时保留原人和原票数。 */
+        Resolution withDelegations(Map<Long, DelegationMapper.Active> active, Long applicantId) {
+            Set<Long> occupied = new HashSet<>(assignees);
+            List<Long> actual = new ArrayList<>(assignees);
+            StringBuilder description = new StringBuilder(note);
+            for (int i = 0; i < assignees.size(); i++) {
+                var d = active.get(assignees.get(i));
+                if (d == null || d.delegateId().equals(applicantId) || !occupied.add(d.delegateId())) {
+                    continue;
+                }
+                actual.set(i, d.delegateId());
+                description.append("；个人委托 #").append(d.id()).append("：原审批人 ")
+                        .append(d.delegatorName()).append(" → 受托人 ").append(d.delegateName());
+            }
+            return new Resolution(List.copyOf(actual), requiredCount, description.toString());
         }
     }
 
