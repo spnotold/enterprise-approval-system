@@ -10,6 +10,7 @@ import { HOME_PAGE, TAB_PAGES } from '@/utils/nav'
 const account = ref('')
 const password = ref('')
 const showPwd = ref(false)
+const focusPassword = ref(false)
 const busy = ref(false)
 const error = ref('')
 const showDemo = ref(false)
@@ -117,6 +118,7 @@ function goRegister(): void {
             placeholder-class="placeholder"
             maxlength="100"
             confirm-type="next"
+            @confirm="focusPassword = true"
             @focus="focus = 'account'"
             @blur="focus = ''"
           />
@@ -132,8 +134,9 @@ function goRegister(): void {
               placeholder-class="placeholder"
               maxlength="64"
               confirm-type="done"
+              :focus="focusPassword"
               @focus="focus = 'password'"
-              @blur="focus = ''"
+              @blur="focus = ''; focusPassword = false"
               @confirm="submit"
             />
             <view class="pwd-toggle" hover-class="is-pressed" :hover-stay-time="60" @tap="showPwd = !showPwd">

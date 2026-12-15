@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 流程时间线（纵向）：每个节点的审批人、状态、意见和时间；当前节点主色，驳回节点赭色。
 import type { FlowNodeView, FlowView } from '@/lib/types'
-import { NODE_MODE_LABEL, NODE_STATUS_LABEL, TASK_STATUS_LABEL } from '@/utils/labels'
+import { NODE_MODE_LABEL, NODE_STATUS_LABEL, TASK_STATUS_LABEL, taskCommentLabel } from '@/utils/labels'
 import { fmtDateTime } from '@/utils/time'
 
 defineProps<{
@@ -25,7 +25,7 @@ function tone(n: FlowNodeView): string {
 /** 会签显示进度“会签 1/3”，或签显示“或签” */
 function modeText(n: FlowNodeView): string {
   if (n.mode === 'COUNTERSIGN') {
-    return n.requiredCount ? `会签 ${n.approvedCount ?? 0}/${n.requiredCount}` : '会签'
+    return n.activatedAt && n.requiredCount ? `会签 ${n.approvedCount ?? 0}/${n.requiredCount}` : '会签'
   }
   return NODE_MODE_LABEL[n.mode] ?? ''
 }
@@ -69,10 +69,10 @@ function candidateNames(n: FlowNodeView): string {
             <text class="tl-time">{{ t.actedAt ? fmtDateTime(t.actedAt) : fmtDateTime(t.createdAt) }}</text>
           </view>
           <view v-if="t.comment" class="tl-comment" :class="{ reject: t.status === 'REJECTED' }">
-            {{ t.status === 'REJECTED' ? '驳回理由：' : '意见：' }}{{ t.comment }}
+            {{ taskCommentLabel(t.status) }}：{{ t.comment }}
           </view>
         </view>
-        <view v-if="n.finishedAt" class="tl-sub num">完成于 {{ fmtDateTime(n.finishedAt) }}</view>
+        <view v-if="n.finishedAt" class="tl-sub num">{{ n.status === 'CANCELED' ? '取消于' : '完成于' }} {{ fmtDateTime(n.finishedAt) }}</view>
         <view v-else-if="n.activatedAt" class="tl-sub num">到达于 {{ fmtDateTime(n.activatedAt) }}</view>
       </view>
     </view>

@@ -24,9 +24,8 @@ defineProps<{ logs: ApprovalLogView[] }>()
         <text v-if="l.nodeName" class="log-node">{{ l.nodeName }}</text>
         <text class="log-time">{{ fmtDateTime(l.createdAt) }}</text>
       </view>
-      <view v-if="l.fromStatus && l.toStatus" class="log-meta">
+      <view v-if="l.fromStatus && l.toStatus && l.fromStatus !== l.toStatus" class="log-meta">
         <text>{{ APP_STATUS_LABEL[l.fromStatus] }} → {{ APP_STATUS_LABEL[l.toStatus] }}</text>
-        <text v-if="l.templateVersionNo" class="log-ver">模板 v{{ l.templateVersionNo }}</text>
       </view>
       <view v-if="l.comment" class="log-comment" :class="{ reject: l.action === 'REJECT' }">{{ l.comment }}</view>
       </view>
@@ -131,10 +130,6 @@ defineProps<{ logs: ApprovalLogView[] }>()
   margin-top: 4rpx;
   font-size: var(--eas-fs-xs);
   color: var(--eas-ink-3);
-}
-
-.log-ver {
-  margin-left: 24rpx;
 }
 
 .log-comment {

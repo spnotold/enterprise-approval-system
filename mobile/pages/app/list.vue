@@ -9,9 +9,8 @@ import { useActionPermissions } from '@/composables/useActionPermissions'
 import SwipeCell, { type SwipeAction } from '@/components/SwipeCell.vue'
 import { closeSwipeCells, useSwipeTabs } from '@/composables/useSwipeTabs'
 import { newIdemKey } from '@/lib/idem'
-import { runIdempotent } from '@/utils/action'
+import { runIdempotent, urgeApplication } from '@/utils/action'
 import { confirm, hideLoading, loading, showError, toast } from '@/utils/feedback'
-import { fmtDateTime } from '@/utils/time'
 import AppCard from '@/components/AppCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { usePagedList } from '@/composables/usePagedList'
@@ -99,14 +98,9 @@ async function runAction(a: ApplicationSummary, key: string): Promise<void> {
   try {
     const d = await api.applications.detail(a.id)
     if (!d.allowedActions.includes(key as AppAction)) { toast('申请状态已变化，请刷新后查看'); reload(); return }
-    const idemKey = newIdemKey()
-    if (key === 'URGE') {
-      if (!(await confirm({ title: '催办', content: '提醒当前审批人尽快处理？同一节点 4 小时内只能催办一次。' }))) return
-      const r = await runIdempotent(idemKey, (k) => api.applications.urge(d.id, k), '发送中')
-      if (!r) return
-      if (r.urged) toast('已提醒审批人', 'success')
-      else toast(r.nextAllowedAt ? `催办过于频繁，${fmtDateTime(r.nextAllowedAt)} 后可再次催办` : '暂时不能催办')
-    } else if (key === 'WITHDRAW') {
+    if (key === 'URGE') return await urgeApplication(d)
+    if (key === 'WITHDRAW') {
+      const idemKey = newIdemKey()
       if (!(await confirm({ title: '撤回申请', content: '撤回后当前待办将失效，申请变为“已撤回”且不能再修改，可通过“复制并修改”重新提交。确定撤回？', confirmText: '撤回', danger: true }))) return
       const r = await runIdempotent(idemKey, (k) => api.applications.withdraw(d.id, { appVersion: d.version }, k), '撤回中')
       if (!r) return
@@ -139,7 +133,7 @@ onHide(() => {
 function reload(): void {
   closeSwipeCells()
   appliedKeyword = keyword.value.trim() || null
-  void list.reload()
+  void list.reload(JSON.stringify([scope.value, status.value, type.value, appliedKeyword]))
 }
 
 function setScope(s: ListScope): void {
@@ -250,8 +244,9 @@ onReachBottom(() => void list.loadMore())
         <AppCard :app="a" :show-applicant="scope !== 'mine'" flush />
       </SwipeCell>
 
+      <EmptyState v-if="list.failed.value && !list.items.value.length" kind="none" text="申请加载失败" action-text="重试" @action="reload" />
       <EmptyState
-        v-if="list.loaded.value && !list.items.value.length"
+        v-else-if="list.loaded.value && !list.items.value.length"
         :kind="hasFilter ? 'search' : 'tray'"
         :text="hasFilter ? '没有符合条件的记录' : '暂无申请'"
         :action-text="hasFilter ? '清空筛选' : ''"

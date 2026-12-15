@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { loadTs } from './loadTs.mjs'
 
 const require = createRequire(import.meta.url)
 const flush = () => new Promise(setImmediate)
@@ -17,11 +18,12 @@ const deferred = () => {
 function harness(kind = 'app/detail') {
   const source = readFileSync(new URL(`../pages/${kind}.vue`, import.meta.url), 'utf8')
   const script = /<script setup lang="ts">([\s\S]*?)<\/script>/.exec(source)[1]
-  const exposed = kind === 'app/detail' ? 'detail, notFound, load' : 'onDone'
+  const exposed = kind === 'app/detail' ? 'detail, notFound, load, run, onApproved' : 'detail, notFound, load, open, onDone'
   const js = ts.transpileModule(`${script}\nmodule.exports = { ${exposed} }`, {
     compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
   }).outputText
   const hooks = {}, listeners = new Map(), requests = [], timers = new Map(), navigated = [], errors = []
+  const feedback = []
   const originalPage = {}
   let pages = [originalPage]
   const noop = () => {}
@@ -40,8 +42,8 @@ function harness(kind = 'app/detail') {
     '@/stores/auth': { requireLogin: async () => true },
     '@/stores/notice': { NOTICE_EVENT: 'notice' },
     '@/utils/action': { runIdempotent: noop },
-    '@/utils/feedback': { alert: noop, confirm: noop, hideLoading: noop, loading: noop, showError: e => errors.push(e), toast: noop },
-    '@/utils/labels': { ACTION_LABEL: {} }, '@/utils/nav': { goForm: noop }, '@/utils/time': { fmtDateTime: noop },
+    '@/utils/feedback': { alert: noop, confirm: noop, hideLoading: noop, loading: noop, showError: e => errors.push(e), toast: (...args) => feedback.push(args) },
+    '@/utils/labels': loadTs('utils/labels.ts'), '@/utils/nav': { goForm: noop }, '@/utils/time': { fmtDateTime: noop },
   }
   const module = { exports: {} }
   runInNewContext('(function(require, module, exports) {\n' + js + '\n})', {
@@ -49,7 +51,7 @@ function harness(kind = 'app/detail') {
     setTimeout: fn => { timers.set(1, fn); return 1 }, clearTimeout: id => timers.delete(id),
   })((id) => { if (id in stubs) return stubs[id]; throw new Error(`unexpected import ${id}`) }, module, module.exports)
   return {
-    page: module.exports, requests, timers, navigated, errors, uni, unload: () => hooks.unload(),
+    page: module.exports, requests, timers, navigated, errors, feedback, uni, unload: () => hooks.unload(),
     hide: () => { pages = [...pages, {}] },
     start: async () => {
       const loading = hooks.load({ id: '17' })
@@ -95,3 +97,37 @@ test('审批页卸载取消延时返回，请求期间打开其他页面也不�
   active.unload()
   assert.equal(active.timers.size, 0); assert.deepEqual(active.navigated, [])
 })
+
+for (const kind of ['app/detail', 'task/handle']) {
+  test(`${kind} 同意后区分原节点会签、跳至下一有效节点、最终完成，提示不截断`, async () => {
+    const h = harness(kind); await h.start()
+    const node = { seq: 2, name: '财务审核', assigneeName: '吴审' }
+    for (const [status, currentNode, expected] of [
+      ['IN_APPROVAL', node, '已同意，等待吴审会签'],
+      ['IN_APPROVAL', { ...node, seq: 4 }, '已同意，已流转至财务审核（吴审）'],
+      ['APPROVED', null, '已同意，审批完成'], ['REJECTED', null, '已驳回'],
+    ]) {
+      h.page.detail.value = { currentNodeSeq: 2 }
+      if (kind === 'app/detail') await h.page.run(status === 'REJECTED' ? 'REJECT' : 'APPROVE')
+      else h.page.open(status === 'REJECTED' ? 'reject' : 'approve')
+      // 同意请求返回前，推送可能已将详情刷新到下一节点。
+      h.page.detail.value = { currentNodeSeq: currentNode?.seq ?? null }
+      const before = h.requests.length
+      ;(h.page.onApproved ?? h.page.onDone)({ status, currentNode })
+      assert.deepEqual(h.feedback.at(-1), [expected, 'none'])
+      assert.equal(h.requests.length, before + 1)
+    }
+  })
+
+  test(`${kind} 申请已不可见时清除旧操作，后续刷新成功可恢复`, async () => {
+    const h = harness(kind); await h.start()
+    const old = h.page.load(true), current = h.page.load(true)
+    h.requests[2].reject({ code: 40401 }); await current
+    h.requests[1].resolve({ id: 17, myTaskId: 42 }); await old
+    assert.equal(h.page.detail.value, null)
+    assert.equal(h.page.notFound.value, true)
+    const retry = h.page.load(true)
+    h.requests[3].resolve({ id: 17 }); await retry
+    assert.equal(h.page.notFound.value, false)
+  })
+}

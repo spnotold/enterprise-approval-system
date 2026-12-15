@@ -1,4 +1,43 @@
-import type { ApplicationDetail, FlowNodeView, TaskView } from '@/lib/types'
+import type { ActionResult, ApplicationDetail, ApprovalLogView, FlowNodeView, TaskStatus, TaskView } from '@/lib/types'
+import { APP_STATUS_LABEL, NODE_MODE_LABEL } from '@/lib/labels'
+
+/** 转办、部分会签和流转到下一步都可能不改变申请状态。不能从日志的前后状态反推节点。 */
+export function logStatusChange({ fromStatus, toStatus }: Pick<ApprovalLogView, 'fromStatus' | 'toStatus'>): string {
+  if (!toStatus) return '—'
+  if (fromStatus === toStatus && toStatus === 'IN_APPROVAL') return '仍在审批中'
+  if (!fromStatus || fromStatus === toStatus) return APP_STATUS_LABEL[toStatus]
+  return `${APP_STATUS_LABEL[fromStatus]} → ${APP_STATUS_LABEL[toStatus]}`
+}
+
+/** 操作结果里的名单是当前待处理人，也可能是同一节点剩下的会签人。 */
+export function approvalFeedback({ status, currentNode }: Pick<ActionResult, 'status' | 'currentNode'>, handledSeq: number | null): string {
+  if (status === 'REJECTED') return '已驳回'
+  if (status === 'APPROVED') return '已同意，审批流程结束'
+  if (status !== 'IN_APPROVAL') return APP_STATUS_LABEL[status]
+  if (!currentNode || handledSeq === null || currentNode.seq < handledSeq) return '已同意，申请仍在审批中'
+  const names = currentNode.assigneeName?.trim()
+  if (currentNode.seq === handledSeq) return `已同意，等待${names || '其他审批人'}会签`
+  return `已同意，已流转至${currentNode.name}${names ? `（${names}）` : ''}`
+}
+
+export function taskCommentLabel(status: TaskStatus): string {
+  if (status === 'TRANSFERRED') return '转办原因'
+  if (status === 'REJECTED') return '驳回理由'
+  return '意见'
+}
+
+/** 跳过的节点不分配审批人，未到达的节点也没有会签进度。 */
+export function signProgress(node: FlowNodeView): string | null {
+  if (!node.effective || node.status === 'SKIPPED' || node.status === 'NOT_REACHED' || node.mode === 'SINGLE') return null
+  if (node.status === 'WAITING' || (node.status === 'CANCELED' && !node.activatedAt)) return NODE_MODE_LABEL[node.mode]
+  if (node.mode === 'COUNTERSIGN') {
+    const total = node.requiredCount || node.candidates.length
+    return total ? `会签 ${node.approvedCount ?? 0}/${total}` : NODE_MODE_LABEL.COUNTERSIGN
+  }
+  const count = node.candidates.length
+  if (count === 1) return '或签（1 人）'
+  return count ? `或签（${count} 人中任一人）` : NODE_MODE_LABEL.OR_SIGN
+}
 
 /** 仅从服务端返回的节点和待办描述当前状态，不推断操作权限。 */
 export function detailStatusSentence(detail: Pick<ApplicationDetail, 'status' | 'flow' | 'currentNodeSeq'>, canCopy = false): string {

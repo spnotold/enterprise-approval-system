@@ -11,6 +11,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import AppDetailBody from '@/components/detail/AppDetailBody.vue'
 import { requireLogin } from '@/stores/auth'
 import { NOTICE_EVENT, type IncomingNotice } from '@/stores/notice'
+import { approvalResultText } from '@/utils/labels'
 import { hideLoading, loading, showError, toast } from '@/utils/feedback'
 
 const appId = ref(0)
@@ -23,26 +24,31 @@ const sheet = ref<{ visible: boolean; mode: 'approve' | 'reject' }>({ visible: f
 const stampSeq = ref<number | null>(null)
 let navigationTimer: ReturnType<typeof setTimeout> | undefined
 let unloaded = false
+let loadRequest = 0
+let handledSeq: number | null = null
 let page: ReturnType<typeof getCurrentPages>[number] | undefined
 
 /** 当前用户在本单上仍有待处理的待办 */
-const myTask = computed(() => {
-  const d = detail.value
-  if (!d || done.value || d.myTaskId === null) return null
-  if (taskId.value !== null && d.myTaskId !== taskId.value) return d.myTaskId // 待办已转换（如转办后重新分配）
-  return d.myTaskId
-})
+const myTask = computed(() => done.value ? null : detail.value?.myTaskId ?? null)
 const canApprove = computed(() => !!detail.value?.allowedActions.includes('APPROVE'))
 const canReject = computed(() => !!detail.value?.allowedActions.includes('REJECT'))
 
 async function load(silent = false): Promise<void> {
+  const request = ++loadRequest
   if (!silent) loading()
   try {
-    detail.value = await api.applications.detail(appId.value)
+    const d = await api.applications.detail(appId.value)
+    if (request !== loadRequest || unloaded) return
+    detail.value = d
+    notFound.value = false
   } catch (err) {
+    if (request !== loadRequest || unloaded) return
     const e = toApiError(err)
-    if (e.code === 40401 || e.httpStatus === 404) notFound.value = true
-    else showError(e)
+    if (e.code === 40401 || e.httpStatus === 404) {
+      notFound.value = true
+      detail.value = null
+      sheet.value.visible = false
+    } else showError(e)
   } finally {
     if (!silent) hideLoading()
     uni.stopPullDownRefresh()
@@ -50,17 +56,17 @@ async function load(silent = false): Promise<void> {
 }
 
 function open(mode: 'approve' | 'reject'): void {
+  handledSeq = detail.value?.currentNodeSeq ?? null
   sheet.value = { visible: true, mode }
 }
 
-function onDone(r: ActionResult, mode: 'approve' | 'reject'): void {
+function onDone(r: ActionResult): void {
   if (unloaded) return
   sheet.value.visible = false
   done.value = true
-  stampSeq.value = detail.value?.currentNodeSeq ?? null
+  stampSeq.value = handledSeq
   uni.$emit('eas:app-changed', appId.value)
-  const next = r.currentNode?.assigneeName ? `，已流转至${r.currentNode.name}（${r.currentNode.assigneeName}）` : ''
-  toast(mode === 'approve' ? `已同意${r.status === 'APPROVED' ? '，审批完成' : next}` : '已驳回', 'none')
+  toast(approvalResultText(r, handledSeq), 'none')
   void load(true)
   const pages = getCurrentPages()
   if (!page || pages[pages.length - 1] !== page) return
@@ -105,7 +111,8 @@ onPullDownRefresh(() => void load(true))
     <NoticeBanner :current-application-id="appId" />
     <EmptyState v-if="notFound" kind="none" text="无权查看或申请已不存在" />
     <template v-else-if="detail">
-      <view v-if="!myTask" class="banner banner-warning">该待办已处理或已失效，当前无需你审批。</view>
+      <view v-if="!done && !myTask" class="banner banner-warning">该待办已处理或已失效，当前无需你审批。</view>
+      <view v-else-if="myTask && taskId && myTask !== taskId" class="banner banner-warning">原待办已失效，当前是这张申请上的另一项待办，请核对审批节点。</view>
       <AppDetailBody :detail="detail" :stamp-seq="stampSeq" />
     </template>
 

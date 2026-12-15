@@ -205,7 +205,8 @@ export function useDraftForm<M extends object>(opts: DraftFormOptions<M>) {
     })
     if (r) {
       version.value = r.appVersion
-      ElMessage.success(`提交成功，当前审批人：${r.currentNode?.assigneeName ?? '—'}`)
+      const names = r.currentNode?.assigneeName?.trim()
+      ElMessage.success(names ? `提交成功，当前审批人：${names}` : '提交成功')
       leaving = true
       markClean()
       await router.push(`/applications/${appId}`)

@@ -54,7 +54,7 @@ export const NODE_STATUS_LABEL: Record<NodeStatus, string> = {
 
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
   PENDING: '待处理',
-  APPROVED: '已批准',
+  APPROVED: '已同意',
   REJECTED: '已驳回',
   CANCELED: '已取消',
   TRANSFERRED: '已转办',
@@ -70,7 +70,7 @@ export const TASK_STATUS_TAG: Record<TaskStatus, 'primary' | 'success' | 'danger
 
 export const LOG_ACTION_LABEL: Record<LogAction, string> = {
   SUBMIT: '提交',
-  APPROVE: '批准',
+  APPROVE: '同意',
   REJECT: '驳回',
   WITHDRAW: '撤回',
   TRANSFER: '转办',
