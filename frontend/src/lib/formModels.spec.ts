@@ -101,7 +101,23 @@ describe('purchasePairRuleErrors', () => {
   it('线上报价缺购买链接：草稿通过，提交报错', () => {
     const m = purchaseModel([quote('ONLINE', null)], false, null)
     expect(purchasePairRuleErrors(m, false)).toEqual({})
-    expect(purchasePairRuleErrors(m, true)).toEqual({ 'quotes[0].url': '线上报价必须填写购买链接' })
+    expect(purchasePairRuleErrors(m, true)).toEqual({
+      'quotes[0].url': '线上报价必须填写购买链接',
+      'quotes[0].attachmentIds': '线上报价至少上传 1 张购买截图（JPEG 或 PNG）',
+    })
+  })
+
+  it('线上凭证按行校验：单独 PDF 仅可存草稿，附上 JPEG 或 PNG 可提交', () => {
+    const q = quote('ONLINE', 'https://example.org/item')
+    const pdf = { id: 1, originalName: 'quote.pdf', contentType: 'application/pdf', sizeBytes: 10, sha256: 'a', createdAt: today }
+    q.attachments = [pdf]
+    const m = purchaseModel([emptyQuote(), q], false, null)
+    expect(purchasePairRuleErrors(m, false)).toEqual({})
+    expect(Object.keys(purchasePairRuleErrors(m, true))).toEqual(['quotes[1].attachmentIds'])
+    for (const contentType of ['image/jpeg', 'image/png']) {
+      q.attachments = [pdf, { ...pdf, id: 2, originalName: 'item', contentType }]
+      expect(purchasePairRuleErrors(m, true)).toEqual({})
+    }
   })
 
   it('线下报价不带链接：草稿与提交均通过', () => {

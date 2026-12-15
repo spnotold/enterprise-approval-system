@@ -35,17 +35,27 @@ public class BusinessValidator {
         FieldErrors e=new FieldErrors();
         String title=body instanceof Purchase r?r.title():body instanceof Travel r?r.title():body instanceof Expense r?r.title():((Custom)body).title();
         if(full && blank(title))e.add("title","REQUIRED","请填写标题");
-        if(body instanceof Purchase p)purchase(p,e,full);
+        if(body instanceof Purchase p)purchase(app,p,e,full);
         if(body instanceof Travel t)travel(app,t,e,full);
         if(body instanceof Expense x)expense(app,x,e,full);
         if(body instanceof Custom c)custom(app,c,e,full);
         e.throwIfAny(full?ErrorCode.BIZ_RULE:ErrorCode.BAD_REQUEST);
     }
 
-    private void purchase(Purchase r,FieldErrors e,boolean full) {
+    private void purchase(Application app,Purchase r,FieldErrors e,boolean full) {
         dateYear(r.expectedArrivalDate(),"expectedArrivalDate",e);
         var qs=list(r.quotes());var items=list(r.items());Set<String> suppliers=new HashSet<>();
         if(r.selectedQuoteIndex()!=null && (r.selectedQuoteIndex()<0||r.selectedQuoteIndex()>=qs.size()))e.add("selectedQuoteIndex","PUR_SELECTED_INVALID","拟选报价不属于本单");
+        // 只认本单已绑定、上传时按文件内容识别出的图片。一次取齐，逐报价匹配引用。
+        Set<Long> screenshots = new HashSet<>();
+        if (full && qs.stream().anyMatch(q -> "ONLINE".equals(q.channel()))) {
+            attachments.selectList(Wrappers.<Attachment>lambdaQuery()
+                    .select(Attachment::getId)
+                    .eq(Attachment::getApplicationId, app.getId())
+                    .eq(Attachment::getStatus, Attachment.BOUND)
+                    .in(Attachment::getContentType, "image/jpeg", "image/png"))
+                    .forEach(file -> screenshots.add(file.getId()));
+        }
         long lowest=Long.MAX_VALUE;
         for(int i=0;i<qs.size();i++) {
             var q=qs.get(i);String p="quotes["+i+"].";
@@ -57,7 +67,9 @@ public class BusinessValidator {
                 if(q.quoteDate()==null||q.quoteDate().isAfter(LocalDate.now(clock.withZone(CN))))e.add(p+"quoteDate","PUR_QUOTE_DATE","请选择不晚于今天的报价日期");
                 if(q.quoteAmountCents()==null||q.quoteAmountCents()<=0)e.add(p+"quoteAmountCents","REQUIRED","报价金额必须大于 0");
                 if("ONLINE".equals(q.channel())){
-                    if(blank(q.url())||list(q.attachmentIds()).isEmpty())e.add(p+"attachmentIds","PUR_QUOTE_EVIDENCE","线上报价需要链接及至少一张截图或报价单");
+                    if(blank(q.url()))e.add(p+"url","PUR_QUOTE_EVIDENCE","线上报价必须填写购买链接");
+                    if(list(q.attachmentIds()).stream().noneMatch(screenshots::contains))
+                        e.add(p+"attachmentIds","PUR_QUOTE_EVIDENCE","线上报价至少上传 1 张购买截图（JPEG 或 PNG）");
                 }else if(list(q.attachmentIds()).isEmpty()&&blank(q.description()))e.add(p+"description","PUR_QUOTE_EVIDENCE","线下报价需要附件或报价说明");
             }
             if(q.quoteAmountCents()!=null)lowest=Math.min(lowest,q.quoteAmountCents());
@@ -237,5 +249,5 @@ public class BusinessValidator {
     }
     private LocalDate boundDate(String expression){if(expression.startsWith("TODAY")){String suffix=expression.substring(5);return LocalDate.now(clock).plusDays(suffix.isEmpty()?0:Long.parseLong(suffix));}return LocalDate.parse(expression);}
     static int length(String value){return blank(value)?0:value.trim().codePointCount(0,value.trim().length());}
-    static boolean httpUrl(String s){try{URI uri=URI.create(s);return Set.of("http","https").contains(uri.getScheme())&&uri.getHost()!=null;}catch(IllegalArgumentException e){return false;}}
+    static boolean httpUrl(String s){try{URI uri=URI.create(s);return uri.getHost()!=null&&("http".equalsIgnoreCase(uri.getScheme())||"https".equalsIgnoreCase(uri.getScheme()));}catch(IllegalArgumentException e){return false;}}
 }

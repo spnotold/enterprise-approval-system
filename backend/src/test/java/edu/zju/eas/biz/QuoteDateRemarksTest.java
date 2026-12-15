@@ -21,6 +21,55 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class QuoteDateRemarksTest extends IntegrationTestBase {
     private static final String EMPLOYEE = "rd_emp_wang";
 
+    private long evidence(String name, String type) {
+        return jdbc.queryForObject("""
+                INSERT INTO attachment (uploader_id,ref_type,original_name,storage_key,content_type,size_bytes,sha256)
+                VALUES (?, 'PURCHASE_QUOTE', ?, ?, ?, 100, repeat('a',64)) RETURNING id
+                """, Long.class, uid(EMPLOYEE), name, key(), type);
+    }
+
+    @Test void onlineEvidenceMustBeOnThatQuoteEvenIfNotSelected() throws Exception {
+        var request = purchase(today(), today());
+        var first = quote("供应商甲", 1000, today());
+        first.put("attachmentIds", List.of(evidence("other.png", "image/png")));
+        var second = quote("供应商乙", 2000, today());
+        second.put("channel", "ONLINE");
+        second.put("url", "https://example.org/goods");
+        long pdf = evidence("quote.pdf", "application/pdf");
+        second.put("attachmentIds", List.of(pdf));
+        request.put("quotes", List.of(first, second));
+        long id = draft("purchase", EMPLOYEE, request);
+        var rejected = submit(id, EMPLOYEE);
+        assertEquals(422, rejected.getResponse().getStatus());
+        assertEquals(List.of("quotes[1].attachmentIds"), body(rejected).path("errors").findValuesAsText("field"));
+        assertEquals("DRAFT", status(id));
+        second.put("attachmentIds", List.of(pdf, evidence("item.jpg", "image/jpeg")));
+        request.put("version", version(id));
+        assertEquals(200, call(put("/applications/" + id + "/purchase"), EMPLOYEE, request).getResponse().getStatus());
+        assertEquals(200, submit(id, EMPLOYEE).getResponse().getStatus());
+    }
+
+    @Test void onlineLinkRequiredEvenWithScreenshotAndOfflinePdfStillSufficient() throws Exception {
+        var request = purchase(today(), today());
+        var online = quote("供应商甲", 1000, today());
+        online.put("channel", "ONLINE");
+        online.put("attachmentIds", List.of(evidence("goods.png", "image/png")));
+        var offline = quote("供应商乙", 2000, today());
+        offline.remove("description");
+        offline.put("attachmentIds", List.of(evidence("offer.pdf", "application/pdf")));
+        request.put("quotes", List.of(online, offline));
+        long id = draft("purchase", EMPLOYEE, request);
+        var rejected = submit(id, EMPLOYEE);
+        assertEquals(422, rejected.getResponse().getStatus());
+        assertEquals(List.of("quotes[0].url"), body(rejected).path("errors").findValuesAsText("field"));
+        online.put("url", "example.org/item");
+        request.put("version", version(id));
+        assertEquals(400, call(put("/applications/" + id + "/purchase"), EMPLOYEE, request).getResponse().getStatus());
+        online.put("url", "https://example.org/item");
+        assertEquals(200, call(put("/applications/" + id + "/purchase"), EMPLOYEE, request).getResponse().getStatus());
+        assertEquals(200, submit(id, EMPLOYEE).getResponse().getStatus());
+    }
+
     @Test void incompleteDraftsAllowMissingAndFutureQuoteDates() throws Exception {
         long id = draft("purchase", EMPLOYEE, purchase(null, today().plusDays(1)));
         var dates = jdbc.queryForList("SELECT quote_date FROM purchase_quote WHERE application_id=? ORDER BY seq", id);

@@ -51,12 +51,24 @@ test('线上缺链接、单一来源缺说明：草稿可保存，提交时才�
   const submit = fields(f.validatePurchase(m, true))
   assert.ok(submit.includes('quotes[0].url')); assert.ok(submit.includes('singleSourceReason'))
 })
+test('按非空报价行检查服务端 20 家上限，空行不占用名额', () => {
+  const m = purchase()
+  m.quotes = Array.from({ length: 20 }, (_, i) => ({ ...m.quotes[0], supplierName: `供应商${i}` }))
+  m.quotes.push(f.emptyQuote())
+  assert.equal(f.validatePurchase(m, true).length, 0)
+  m.quotes[20].supplierName = '新增供应商'
+  assert.ok(fields(f.validatePurchase(m, false)).includes('quotes'))
+  assert.ok(fields(f.validatePurchase(m, true)).includes('quotes'))
+})
 test('采购验证截图、数量格式、到货日期与单一来源说明', () => {
   const m = purchase()
   Object.assign(m.quotes[0], { channel: 'ONLINE', url: 'https://example.com/item', attachments: [file(1)] })
   assert.equal(f.validatePurchase(m, true).length, 0)
   m.quotes[0].attachments = [{ ...file(1), contentType: 'application/pdf' }]
-  assert.equal(f.validatePurchase(m, true).length, 0, '线上报价接受 PDF，与 Web、后端一致')
+  assert.equal(f.validatePurchase(m, false).length, 0)
+  assert.equal(fields(f.validatePurchase(m, true)).join(','), 'quotes[0].attachmentIds')
+  m.quotes[0].attachments.push({ ...file(2), contentType: 'image/jpeg' })
+  assert.equal(f.validatePurchase(m, true).length, 0, 'PDF 可以作为购买截图的补充')
   m.quotes[0].attachments = []
   m.items[0].quantity = '1.0001'; m.expectedArrivalDate = time.addDays(time.todayCN(), -1)
   m.singleSource = true; m.singleSourceReason = '不足二十字'

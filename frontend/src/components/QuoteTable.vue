@@ -21,7 +21,7 @@ const props = withDefaults(
     /** 只读模式下是否可预览附件 */
     showAttachments?: boolean
   }>(),
-  { readonly: false, error: () => undefined, prefix: 'quotes', maxRows: 10, showAttachments: true },
+  { readonly: false, error: () => undefined, prefix: 'quotes', maxRows: 20, showAttachments: true },
 )
 
 const err = (i: number, field?: string) => props.error(field ? `${props.prefix}[${i}].${field}` : `${props.prefix}[${i}]`)
@@ -139,7 +139,7 @@ function remove(i: number) {
                 <div v-if="err($index, 'url')" class="cell-error-msg">{{ err($index, 'url') }}</div>
               </div>
               <div :class="{ 'cell-error': err($index, 'description') }" class="description-field">
-                <el-input v-model="row.description" type="textarea" :autosize="{ minRows: 2 }" maxlength="500" placeholder="报价明细说明" />
+                <el-input v-model="row.description" type="textarea" :autosize="{ minRows: 2 }" maxlength="1000" placeholder="报价明细说明" />
                 <div v-if="err($index, 'description')" class="cell-error-msg">{{ err($index, 'description') }}</div>
               </div>
             </template>
@@ -154,7 +154,7 @@ function remove(i: number) {
                 :readonly="readonly"
                 :max-count="5"
                 button-text="上传"
-                :tip="row.channel === 'ONLINE' ? '线上报价需至少 1 张截图或报价单' : '线下报价需报价单或填写说明'"
+                :tip="row.channel === 'ONLINE' ? '至少 1 张购买截图（JPEG 或 PNG），可另附 PDF' : '线下报价需报价单或填写说明'"
               />
               <div v-if="err($index, 'attachmentIds')" class="cell-error-msg">{{ err($index, 'attachmentIds') }}</div>
             </div>
