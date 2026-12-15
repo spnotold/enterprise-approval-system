@@ -10,6 +10,7 @@ import { HOME_PAGE, TAB_PAGES } from '@/utils/nav'
 const account = ref('')
 const password = ref('')
 const showPwd = ref(false)
+const focusPassword = ref(false)
 const busy = ref(false)
 const error = ref('')
 const showDemo = ref(false)
@@ -94,10 +95,10 @@ function goRegister(): void {
   <view class="login" :style="{ '--top-inset': topInset }">
     <!-- 插画头：整幅铺满，状态栏区域也铺图；品牌和标题压在左上的天空上 -->
     <view class="hero">
-      <image class="hero-img" src="/static/illustrations/m-login.jpg" mode="aspectFill" />
-      <image class="leaf leaf-a" src="/static/illustrations/leaf-1.png" mode="aspectFit" />
-      <image class="leaf leaf-b" src="/static/illustrations/leaf-3.png" mode="aspectFit" />
-      <image class="leaf leaf-c" src="/static/illustrations/leaf-5.png" mode="aspectFit" />
+      <image class="hero-img" :src="'/static/illustrations/m-login.jpg'" mode="aspectFill" />
+      <image class="leaf leaf-a" :src="'/static/illustrations/leaf-1.png'" mode="aspectFit" />
+      <image class="leaf leaf-b" :src="'/static/illustrations/leaf-3.png'" mode="aspectFit" />
+      <image class="leaf leaf-c" :src="'/static/illustrations/leaf-5.png'" mode="aspectFit" />
       <view class="brand">
         <view class="seal inked"><text class="seal-char">审</text></view>
         <text class="brand-name">企业审批</text>
@@ -117,6 +118,7 @@ function goRegister(): void {
             placeholder-class="placeholder"
             maxlength="100"
             confirm-type="next"
+            @confirm="focusPassword = true"
             @focus="focus = 'account'"
             @blur="focus = ''"
           />
@@ -132,8 +134,9 @@ function goRegister(): void {
               placeholder-class="placeholder"
               maxlength="64"
               confirm-type="done"
+              :focus="focusPassword"
               @focus="focus = 'password'"
-              @blur="focus = ''"
+              @blur="focus = ''; focusPassword = false"
               @confirm="submit"
             />
             <view class="pwd-toggle" hover-class="is-pressed" :hover-stay-time="60" @tap="showPwd = !showPwd">

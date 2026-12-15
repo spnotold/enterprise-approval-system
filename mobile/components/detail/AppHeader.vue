@@ -68,8 +68,8 @@ function copyNo(): void {
       <view v-if="detail.amountCents !== null" class="doc-amount amount">¥{{ formatCents(detail.amountCents) }}</view>
     </view>
 
-    <view class="doc-sig">
-      <SignatureBar :flow="detail.flow" :stamp-seq="stampSeq" />
+    <view v-if="detail.flow" class="doc-sig">
+      <SignatureBar :flow="detail.flow" :hide-comments="detail.viewMode === 'LINKED'" :stamp-seq="stampSeq" />
     </view>
 
     <view class="fields">
@@ -86,7 +86,7 @@ function copyNo(): void {
         <text class="kv-value num">{{ fmtDateTime(detail.submittedAt) }}</text>
       </view>
       <view v-if="detail.finishedAt" class="kv">
-        <text class="kv-label">完成时间</text>
+        <text class="kv-label">{{ detail.status === 'WITHDRAWN' ? '撤回时间' : '完成时间' }}</text>
         <text class="kv-value num">{{ fmtDateTime(detail.finishedAt) }}</text>
       </view>
       <view v-if="detail.source" class="kv kv-link" hover-class="is-pressed" :hover-stay-time="60" @tap="goDetail(detail.source.id)">

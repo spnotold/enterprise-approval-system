@@ -41,8 +41,10 @@ const form = reactive({
 })
 
 const fe = useFieldErrors()
-const { draft, trackDirty, startTracking, load, save, submit, finishSubmit } = useDraft('travel')
+const { draft, trackDirty, startTracking, markClean, load, save, submit, finishSubmit } = useDraft('travel')
 const ready = ref(false)
+const loadError = ref('')
+let editingId = 0
 const uploading = ref(false)
 // 聚焦中的输入框 key；小程序没有 :focus，用 @focus / @blur 切换 .is-focus
 const foc = ref('')
@@ -115,10 +117,12 @@ const KNOWN = [/^title$/, /^origin$/, /^destination$/, /^startTime$/, /^endTime$
 const remap = (f: string) => (KNOWN.some((re) => re.test(f)) ? f : null)
 
 async function reloadDraft(): Promise<void> {
-  if (draft.id) await fill(draft.id)
+  const id = draft.id ?? editingId
+  if (id) await fill(id)
 }
 
 async function onSave(): Promise<void> {
+  if (!ready.value || draft.busy) return
   if (uploading.value) return toast('附件上传中，请稍候')
   if (!checkInvariants()) return scrollToError()
   loading('保存中')
@@ -132,6 +136,7 @@ async function onSave(): Promise<void> {
 }
 
 async function onSubmit(): Promise<void> {
+  if (!ready.value || draft.busy) return
   if (uploading.value) return toast('附件上传中，请稍候')
   if (!validateForSubmit()) {
     toast('请完善标红的内容')
@@ -146,11 +151,14 @@ async function onSubmit(): Promise<void> {
 }
 
 async function fill(id: number): Promise<void> {
+  ready.value = false
+  loadError.value = ''
   loading()
   try {
     const d = await load(id)
-    const t = d?.travel
-    if (!d || !t) return
+    if (!d) return
+    const t = d.travel
+    if (!t) throw new Error('差旅草稿内容不完整')
     const s = isoToCn(t.startTime)
     const e = isoToCn(t.endTime)
     Object.assign(form, {
@@ -171,8 +179,12 @@ async function fill(id: number): Promise<void> {
       })),
       attachments: [...t.attachments],
     })
-    uni.setNavigationBarTitle({ title: `编辑差旅申请` })
+    fe.clear()
+    markClean()
+    ready.value = true
+    uni.setNavigationBarTitle({ title: '编辑差旅申请' })
   } catch (e) {
+    loadError.value = '草稿加载失败，请重试'
     showError(e)
   } finally {
     hideLoading()
@@ -249,9 +261,13 @@ function onTransport(e: Event | UniPickerChangeEvent): void {
 
 onLoad(async (q) => {
   if (!(await requireLogin())) return
-  if (q?.id) await fill(Number(q.id))
-  ready.value = true
   trackDirty(() => form)
+  if (q?.id) {
+    const id = Number(q.id)
+    if (!Number.isSafeInteger(id) || id <= 0) { loadError.value = '草稿编号无效'; return }
+    editingId = id
+    await fill(id)
+  } else ready.value = true
   startTracking()
 })
 </script>
@@ -259,7 +275,15 @@ onLoad(async (q) => {
 <template>
   <view class="page page--bar">
     <NoticeBanner />
-    <view v-if="draft.appNo" class="draft-no">草稿 {{ draft.appNo }}</view>
+    <view v-if="loadError" class="banner banner-danger">
+      {{ loadError }}
+      <view v-if="editingId || draft.id" class="link-btn" @tap="reloadDraft">重试</view>
+    </view>
+    <template v-if="ready">
+    <view v-if="draft.appNo" class="draft-no">
+      <text>草稿 {{ draft.appNo }}</text>
+      <text v-if="draft.dirty" class="draft-dirty">未保存</text>
+    </view>
     <view v-if="fe.general.value.length" class="banner banner-danger">
       <view v-for="m in fe.general.value" :key="m">{{ m }}</view>
     </view>
@@ -395,6 +419,7 @@ onLoad(async (q) => {
       />
     </view>
 
+    </template>
     <view class="bottom-bar">
       <button class="btn" :disabled="draft.busy || !ready" hover-class="is-pressed" :hover-stay-time="60" @tap="onSave">保存草稿</button>
       <button class="btn btn-primary" :disabled="draft.busy || !ready" hover-class="press-primary" :hover-stay-time="60" @tap="onSubmit">提交</button>
@@ -452,6 +477,11 @@ onLoad(async (q) => {
   font-size: var(--eas-fs-xs);
   color: var(--eas-ink-3);
   font-variant-numeric: tabular-nums;
+}
+
+.draft-dirty {
+  margin-left: 20rpx;
+  color: var(--eas-warning-text);
 }
 
 .two > .flex1 + .flex1,

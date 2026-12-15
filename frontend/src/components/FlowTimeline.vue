@@ -4,7 +4,8 @@
 // 悬停或聚焦某个节点条目时，与上方签批栏对应的格子联动。
 import { onBeforeUnmount, watch } from 'vue'
 import type { FlowView, FlowNodeView, NodeStatus, TaskStatus } from '@/lib/types'
-import { NODE_MODE_LABEL, NODE_STATUS_LABEL } from '@/lib/labels'
+import { NODE_STATUS_LABEL } from '@/lib/labels'
+import { signProgress, taskCommentLabel } from './slip/detailPresentation'
 import { fmtDateTime } from '@/lib/datetime'
 import { nodeKeyOf, useSlipHover } from '@/components/slip/hover'
 
@@ -43,13 +44,6 @@ function nodeTime(n: FlowNodeView): { label: string; value: string } | null {
   return null
 }
 
-/** 会签 1/3、或签 */
-function modeText(n: FlowNodeView): string {
-  if (n.mode === 'COUNTERSIGN') return `会签 ${n.approvedCount ?? 0}/${n.requiredCount || n.candidates?.length || 0}`
-  if (n.mode === 'OR_SIGN') return `或签（${n.candidates?.length ?? 0} 人任一）`
-  return NODE_MODE_LABEL[n.mode]
-}
-
 const dim = (n: FlowNodeView) => n.status === 'SKIPPED' || n.status === 'NOT_REACHED' || !n.effective
 </script>
 
@@ -82,7 +76,7 @@ const dim = (n: FlowNodeView) => n.status === 'SKIPPED' || n.status === 'NOT_REA
                 <span class="node-dot" :class="{ hollow: n.status === 'WAITING' || dim(n) }" :style="{ '--dot': COLOR[n.status] }" aria-hidden="true" />
                 <span class="node-name">{{ n.seq }}. {{ n.name }}</span>
                 <span class="node-status" :class="`is-${n.status.toLowerCase()}`">{{ NODE_STATUS_LABEL[n.status] ?? n.status }}</span>
-                <span v-if="n.mode && n.mode !== 'SINGLE'" class="node-mode">{{ modeText(n) }}</span>
+                <span v-if="signProgress(n)" class="node-mode">{{ signProgress(n) }}</span>
               </div>
               <div v-if="n.status === 'SKIPPED' || !n.effective" class="muted small">
                 条件不满足，已跳过<template v-if="n.conditionText">：{{ n.conditionText }}</template>
@@ -107,7 +101,7 @@ const dim = (n: FlowNodeView) => n.status === 'SKIPPED' || n.status === 'NOT_REA
                     <span class="task-time">{{ fmtDateTime(t.actedAt ?? t.createdAt) }}</span>
                   </div>
                   <div v-if="t.comment" class="comment pre-wrap">
-                    {{ t.status === 'REJECTED' ? '驳回理由：' : '意见：' }}{{ t.comment }}
+                    {{ taskCommentLabel(t.status) }}：{{ t.comment }}
                   </div>
                 </li>
               </ul>

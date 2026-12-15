@@ -1,16 +1,16 @@
 # syntax=docker/dockerfile:1
 # 构建上下文为项目根目录
-FROM node:20-alpine AS web
+FROM node:22-alpine AS web
 WORKDIR /web
 COPY frontend/package*.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY frontend/ .
 RUN npm run build
 
-FROM node:20-alpine AS h5
+FROM node:22-alpine AS h5
 WORKDIR /mobile
 COPY mobile/package*.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY mobile/ .
 RUN npm run build:h5
 

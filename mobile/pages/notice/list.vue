@@ -36,7 +36,7 @@ const list = usePagedList<NotificationItem>(async (page, size) => {
 
 function reload(): void {
   closeSwipeCells()
-  void list.reload()
+  void list.reload(unreadOnly.value ? 'unread' : 'all')
 }
 
 function setTab(v: boolean): void {
@@ -46,25 +46,21 @@ function setTab(v: boolean): void {
 }
 
 async function tap(n: NotificationItem): Promise<void> {
-  if (!n.read) {
-    try {
-      await notice.markRead(n.id)
-      n.read = true
-      list.items.value = [...list.items.value]
-    } catch (e) {
-      showError(e)
-    }
-  }
+  if (!n.read) await markRead(n, false)
   openLink(n)
 }
 
-async function markRead(n: NotificationItem): Promise<void> {
+async function markRead(n: NotificationItem, notify = true): Promise<void> {
   if (n.read) return
   try {
     await notice.markRead(n.id)
-    n.read = true
-    toast('已标记为已读', 'success')
-    reload()
+    // 未读列表立即移除；按 ID 更新，兼容标记期间收到的列表刷新。
+    list.items.value = list.items.value.map((row) => row.id === n.id ? { ...row, read: true } : row)
+    if (unreadOnly.value) {
+      list.items.value = list.items.value.filter((row) => !row.read)
+      void list.refresh()
+    }
+    if (notify) toast('已标记为已读', 'success')
   } catch (e) { showError(e) }
 }
 onPageScroll(closeSwipeCells)
@@ -80,6 +76,7 @@ async function readAll(): Promise<void> {
   try {
     await api.notifications.markAllRead()
     notice.setUnread(0)
+    list.items.value = unreadOnly.value ? [] : list.items.value.map((row) => ({ ...row, read: true }))
     toast('已全部标记为已读', 'success')
     reload()
   } catch (e) {
@@ -93,20 +90,34 @@ const onNotice = () => {
   void list.refresh()
 }
 
+let showAllNotices = false
+function onViewAll(target: string): void {
+  if (target === 'notice') showAllNotices = true
+}
+
 onLoad(async () => {
   if (!(await requireLogin())) return
   ready.value = true
   uni.$on(NOTICE_EVENT, onNotice)
+  uni.$on('eas:view-all', onViewAll)
   reload()
 })
 
 onShow(() => {
   visible = true
   notice.applyBadge()
-  if (ready.value) void list.refresh()
+  if (!ready.value) return
+  if (showAllNotices) {
+    showAllNotices = false
+    unreadOnly.value = false
+    reload()
+  } else void list.refresh()
 })
 
-onUnload(() => uni.$off(NOTICE_EVENT, onNotice))
+onUnload(() => {
+  uni.$off(NOTICE_EVENT, onNotice)
+  uni.$off('eas:view-all', onViewAll)
+})
 onPullDownRefresh(() => reload())
 onReachBottom(() => void list.loadMore())
 </script>
@@ -139,7 +150,8 @@ onReachBottom(() => void list.loadMore())
       </view>
     </SwipeCell>
 
-    <EmptyState v-if="list.loaded.value && !list.items.value.length" :text="unreadOnly ? '没有未读消息' : '暂无消息'" />
+    <EmptyState v-if="list.failed.value && !list.items.value.length" kind="none" text="消息加载失败" action-text="重试" @action="reload" />
+    <EmptyState v-else-if="list.loaded.value && !list.items.value.length" :text="unreadOnly ? '没有未读消息' : '暂无消息'" />
     <uni-load-more v-else-if="list.items.value.length" :status="list.moreStatus.value" :content-text="{ contentdown: '上拉加载更多', contentrefresh: '加载中', contentnomore: '没有更多记录' }" />
   </view>
 </template>

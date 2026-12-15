@@ -14,11 +14,10 @@ import AppDetailBody from '@/components/detail/AppDetailBody.vue'
 import { pathPreviewText } from '@/composables/useDraft'
 import { requireLogin } from '@/stores/auth'
 import { NOTICE_EVENT, type IncomingNotice } from '@/stores/notice'
-import { runIdempotent } from '@/utils/action'
+import { runIdempotent, urgeApplication } from '@/utils/action'
 import { alert, confirm, hideLoading, loading, showError, toast } from '@/utils/feedback'
-import { ACTION_LABEL } from '@/utils/labels'
+import { ACTION_LABEL, approvalResultText } from '@/utils/labels'
 import { goForm } from '@/utils/nav'
-import { fmtDateTime } from '@/utils/time'
 
 const id = ref(0)
 const detail = ref<ApplicationDetail | null>(null)
@@ -29,6 +28,7 @@ const stampSeq = ref<number | null>(null)
 let navigationTimer: ReturnType<typeof setTimeout> | undefined
 let unloaded = false
 let loadRequest = 0
+let handledSeq: number | null = null
 
 /** 操作在底部栏中的顺序：次要在左，主要在右 */
 const ORDER: AppAction[] = ['DELETE', 'EDIT', 'COPY', 'URGE', 'WITHDRAW', 'SUBMIT', 'REJECT', 'APPROVE']
@@ -58,8 +58,11 @@ async function load(silent = false): Promise<void> {
   } catch (err) {
     if (request !== loadRequest || unloaded) return
     const e = toApiError(err)
-    if (e.code === 40401 || e.httpStatus === 404) notFound.value = true
-    else showError(e)
+    if (e.code === 40401 || e.httpStatus === 404) {
+      notFound.value = true
+      detail.value = null
+      sheet.value.visible = false
+    } else showError(e)
   } finally {
     if (!silent) hideLoading()
     uni.stopPullDownRefresh()
@@ -119,16 +122,6 @@ async function doWithdraw(d: ApplicationDetail): Promise<void> {
   if (r) afterAction(r, '已撤回')
 }
 
-async function doUrge(d: ApplicationDetail): Promise<void> {
-  const key = newIdemKey()
-  const ok = await confirm({ title: '催办', content: '提醒当前审批人尽快处理？同一节点 4 小时内只能催办一次。' })
-  if (!ok) return
-  const r = await runIdempotent(key, (k) => api.applications.urge(d.id, k), '发送中')
-  if (!r) return
-  if (r.urged) toast('已提醒审批人', 'success')
-  else toast(r.nextAllowedAt ? `催办过于频繁，${fmtDateTime(r.nextAllowedAt)} 后可再次催办` : '暂时不能催办')
-}
-
 async function doDelete(d: ApplicationDetail): Promise<void> {
   const pages = getCurrentPages()
   const page = pages[pages.length - 1]
@@ -171,8 +164,8 @@ async function doCopy(d: ApplicationDetail): Promise<void> {
 
 function afterAction(_r: ActionResult, message: string): void {
   toast(message, 'none')
+  // 本页也订阅了变更通知，由 onChanged 刷新一次即可。
   changed()
-  void load(true)
 }
 
 async function run(a: AppAction): Promise<void> {
@@ -196,10 +189,11 @@ async function run(a: AppAction): Promise<void> {
         await doCopy(d)
         break
       case 'URGE':
-        await doUrge(d)
+        await urgeApplication(d)
         break
       case 'APPROVE':
       case 'REJECT':
+        handledSeq = d.currentNodeSeq
         sheet.value = { visible: true, mode: a === 'APPROVE' ? 'approve' : 'reject' }
         break
     }
@@ -216,10 +210,10 @@ function showMore(): void {
   })
 }
 
-function onApproved(r: ActionResult, mode: 'approve' | 'reject'): void {
+function onApproved(r: ActionResult): void {
   sheet.value.visible = false
-  stampSeq.value = detail.value?.currentNodeSeq ?? null
-  afterAction(r, mode === 'approve' ? '已同意' : '已驳回')
+  stampSeq.value = handledSeq
+  afterAction(r, approvalResultText(r, handledSeq))
 }
 
 // 实时提醒：正在看的这张单有新通知时自动刷新

@@ -13,6 +13,7 @@ export function usePagedList<T>(fetcher: (page: number, size: number) => Promise
   const failed = ref(false)
   let seq = 0
   let requestedPage = 1
+  let filterKey = ''
 
   async function fetchPage(target: number, replace: boolean): Promise<void> {
     const my = ++seq
@@ -45,8 +46,14 @@ export function usePagedList<T>(fetcher: (page: number, size: number) => Promise
     }
   }
 
-  /** 重新加载第一页 */
-  async function reload(): Promise<void> {
+  /** 切换查询时立即清空旧行，避免在新标签下展示、操作旧数据。同一查询刷新则保留已有内容。 */
+  async function reload(key = ''): Promise<void> {
+    if (key !== filterKey) {
+      filterKey = key
+      items.value = []
+      page.value = total.value = 0
+      loaded.value = false
+    }
     finished.value = false
     await fetchPage(1, true)
     uni.stopPullDownRefresh()

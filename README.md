@@ -1,10 +1,26 @@
 # 企业审批系统
 
-浙江大学《BS 体系软件设计》课程大程。系统内置采购、差旅、报销三类业务审批，并支持管理员配置自定义流程（初始化数据中带请假、用章两个种子模板），提供站内通知、统计报表，以及 Web 端和移动端（H5 / 微信小程序）。
+浙江大学《BS 体系软件设计》课程项目，李宇航。员工可以在电脑或手机上申请采购、差旅和报销。管理员可以改表单、设审批顺序，也可以新建请假、用章等流程。
 
-作者：李宇航
+[课程文档目录](docs/README.md) · [实验报告 PDF](docs/01-实验报告/实验报告.pdf) · [设计文档 Word](docs/02-设计文档/系统设计.docx) · [使用手册](docs/03-使用手册/README.md) · [测试报告](docs/04-测试报告/README.md) · [演示视频索引](docs/05-功能演示/README.md)
 
-使用说明见[使用手册](docs/user_guide.md)，测试结果见[测试报告](docs/test_report.md)。演示增强功能：[用一张模拟报销单体验票据 OCR、确认回填和限期审批委托](docs/demo/ocr-delegation.md)。
+## 快速验收
+
+在解压后的项目根目录打开终端。Linux、macOS 或 WSL 需要先装好 Docker、Docker Compose v2 或更高版本，以及 OpenSSL。首次构建需要联网下载依赖。
+
+```sh
+sh scripts/init-demo.sh
+docker compose up -d --build
+docker compose ps -a
+```
+
+第一行只在首次启动时执行。它生成 `.env`，默认只允许本机访问。如果端口已占用，可在首次启动时改用 `sh scripts/init-demo.sh 18088 18025`。
+
+等到 `minio-init` 显示 `Exited (0)`、后端显示 `healthy`、Nginx 开始运行，打开 [电脑端](http://127.0.0.1:8088/)、[手机版网页](http://127.0.0.1:8088/m/) 或 [演示邮箱](http://127.0.0.1:8025/)。
+
+第一次试用，先选王工登录。按[手册第 1 页](docs/03-使用手册/使用手册.pdf)报销 128.60 元，再换李研和吴审审批。演示密码都是 `Demo@2026`。手机连接电脑的方法见手册第 5 页。
+
+用 `docker compose down` 停止服务，保留 `.env` 和数据卷。下次在原目录运行 `docker compose up -d`。不要加 `-v`，它会删除数据库和上传的文件。
 
 ## 技术栈
 
@@ -27,6 +43,7 @@ enterprise-approval-system
 ├── docker-compose.dev.yml  # 本地开发：发布依赖服务端口
 ├── README.md
 ├── template.env            # .env 模板
+├── scripts/init-demo.sh    # 生成仅绑定本机的演示配置
 ├── backend                 # 后端（Spring Boot）
 ├── frontend                # Web 前端（Vue 3）
 ├── mobile                  # 移动端（uni-app）
@@ -35,26 +52,16 @@ enterprise-approval-system
 ├── db
 │   └── init
 │       └── 01_create_app_user.sh   # 创建运行账号 eas_app，设置默认权限
-└── docs
-    ├── design_document.md  # 设计文档
-    ├── design_document.docx # 设计文档 Word 版
-    ├── user_guide.md       # 使用手册
-    ├── test_report.md      # 测试报告
-    ├── summary.md          # 总结
-    ├── experiment_report   # 实验报告（含封面；Word、PDF 与 Markdown 版）
-    ├── ui                  # 界面设计规范、组件用法和样稿
-    └── archive             # 旧版样稿、验收录像、提交记录和开发交接记录
+└── docs                    # 实验报告、设计文档、使用手册、测试报告和功能演示
 ```
 
-界面设计资料：[设计规范](docs/ui/ui_design.md)、[Web 组件与样式用法](docs/ui/ui_v3_foundation.md)、[第三版样稿](docs/ui/ui_v3_mockup.html)（在本地用浏览器打开）。
-
-旧版资料见[归档目录](docs/archive/README.md)。提交作业前，在仓库根目录运行 `git log --stat > docs/git_log.txt`，导出最新提交记录。
+[课程文档目录](docs/README.md)列出了五类材料。提交包的 `版本记录` 文件夹包含 Git 日志和未提交文件清单。旧版资料留在仓库的 `docs/archive`，不随作业提交。
 
 后端包结构位于 `backend/src/main/java/edu/zju/eas`：`config`、`controller`、`dto`、`model`、`repository`、`response`、`service`（含 `flow` 流程引擎、`notify` 通知、`job` 定时任务）。数据库脚本位于 `backend/src/main/resources/db`。
 
 ## 本地开发
 
-环境要求：JDK 17、Maven 3.9、Node.js 20、Docker。
+环境要求：JDK 17、Maven 3.9、Node.js 22 或 24、Docker。
 
 直接用 Maven 运行后端时，图片和扫描件识别需安装 Tesseract 及中英文语言包（Debian / Ubuntu：`sudo apt install tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng`），用 `tesseract --list-langs` 确认有 `chi_sim` 和 `eng`。Docker 后端镜像已包含这些依赖；旧版更新时保留数据卷，执行 `docker compose up -d --build` 即可，委托表由 Flyway 自动创建。
 
@@ -87,7 +94,7 @@ enterprise-approval-system
    ```bash
    cd frontend
    cp template.env.local .env.local
-   npm install
+   npm ci
    npm run dev
    ```
 
@@ -95,12 +102,20 @@ enterprise-approval-system
 
    ```bash
    cd mobile
-   npm install
+   npm ci
    npm run dev:h5        # H5，访问 http://localhost:5174/m/（与上面 Web 开发服务器同开时；单独运行是 http://localhost:5173/m/）
    npm run dev:mp-weixin # 微信小程序，用微信开发者工具打开 dist/dev/mp-weixin
    ```
 
    微信开发者工具导入 `dist/dev/mp-weixin` 时可选择「测试号/游客模式」，正式使用需在 `manifest.json` 填自己的 appid。
+
+## 微信小程序
+
+电脑和手机浏览器直接访问网站即可。要在微信里试，需要有权限的微信账号、小程序 AppID 和可访问的 HTTPS 后端。
+
+1. 在 `mobile/manifest.json` 填入 `mp-weixin.appid`，在 `mobile/.env.local` 设置 `VITE_MP_API_BASE=https://你的域名/api`。在小程序后台登记 request、uploadFile 和 downloadFile 合法域名。
+2. 在 `mobile` 目录运行 `npm ci` 和 `npm run build:mp-weixin`，构建时会检查插画引用。
+3. 用微信开发者工具导入 `mobile/dist/build/mp-weixin`。预览码过期时，重新生成并用有权限的微信账号扫码。
 
 ## 部署
 

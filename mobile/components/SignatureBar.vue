@@ -10,6 +10,7 @@ import Stamp from '@/components/Stamp.vue'
 
 const props = defineProps<{
   flow: FlowView | null
+  hideComments?: boolean
   /** 本次操作刚处理的节点 seq：该格的章播放一次落章动画 */
   stampSeq?: number | null
 }>()
@@ -31,9 +32,11 @@ function toggle(seq: number): void {
 
 /** 已办格写实际处理人；当前格写待处理的人 */
 function handlerText(n: FlowNodeView): string {
+  // 章只归属作出该决定的人，不把转出人或会签中已同意的人写在驳回章上。
+  if (stateOf(n) === 'done') {
+    return n.tasks.filter((t) => t.status === n.status).map((t) => t.assignee.realName).join('、')
+  }
   if (n.mode === 'SINGLE') return n.assignee?.realName ?? ''
-  const acted = n.tasks.filter((t) => t.actedAt && t.status !== 'CANCELED')
-  if (stateOf(n) === 'done' && acted.length) return acted.map((t) => t.assignee.realName).join('、')
   const pending = n.tasks.filter((t) => t.status === 'PENDING')
   if (pending.length) return pending.map((t) => t.assignee.realName).join('、')
   return (n.candidates ?? []).map((c) => c.realName).join('、')
@@ -98,15 +101,14 @@ const expandedNode = computed<FlowNodeView | null>(() => {
       <view v-if="expandedNode.conditionText" class="sig-detail-note">
         条件：{{ expandedNode.conditionText }}<text v-if="expandedNode.conditionResult === false">（不满足，已跳过）</text>
       </view>
-      <view v-if="!expandedNode.tasks.length" class="sig-detail-note">还没有审批意见</view>
       <view v-for="t in expandedNode.tasks" :key="t.id" class="sig-task">
         <view class="sig-task-head">
           <text class="sig-task-who">{{ t.assignee.realName }}</text>
           <text class="sig-task-status" :class="`task-${t.status.toLowerCase()}`">{{ TASK_STATUS_LABEL[t.status] }}</text>
           <text class="sig-task-time">{{ fmtDateTime(t.actedAt ?? t.createdAt) }}</text>
         </view>
-        <view v-if="t.comment" class="sig-task-comment">{{ t.comment }}</view>
-        <view v-else-if="t.actedAt" class="sig-task-none">未填写意见</view>
+        <view v-if="!hideComments && t.comment" class="sig-task-comment">{{ t.status === 'TRANSFERRED' ? '转办原因：' : '' }}{{ t.comment }}</view>
+        <view v-else-if="!hideComments && t.status === 'APPROVED'" class="sig-task-none">未填写意见</view>
       </view>
     </view>
   </view>

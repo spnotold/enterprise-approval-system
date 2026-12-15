@@ -50,7 +50,7 @@ const dict = useDictStore()
 const route = useRoute()
 const router = useRouter()
 
-// ---------- 配色：全部取自设计 token（docs/ui/ui_design.md 第 2 节，frontend/src/styles/tokens.css） ----------
+// ---------- 配色：全部取自设计 token（docs/02-设计文档/界面/ui_design.md 第 2 节，frontend/src/styles/tokens.css） ----------
 
 /** 从全局 CSS 变量读色值，避免在图表配置里写死颜色 */
 function cssVar(name: string): string {

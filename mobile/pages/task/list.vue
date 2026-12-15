@@ -13,7 +13,7 @@ import { closeSwipeCells, useSwipeTabs } from '@/composables/useSwipeTabs'
 import { usePagedList } from '@/composables/usePagedList'
 import { auth, requireLogin } from '@/stores/auth'
 import { NOTICE_EVENT, notice, type IncomingNotice } from '@/stores/notice'
-import { APP_TYPE_LABEL, TASK_STATUS_LABEL } from '@/utils/labels'
+import { APP_TYPE_LABEL, TASK_STATUS_LABEL, taskCommentLabel } from '@/utils/labels'
 import { goDetail, goTaskHandle } from '@/utils/nav'
 import { fmtShort } from '@/utils/time'
 import { pickerValue, type UniPickerChangeEvent } from '@/utils/uniEvent'
@@ -47,7 +47,7 @@ const list = usePagedList<TaskItem>((page, size) => {
 
 function reload(): void {
   appliedKeyword = keyword.value.trim() || null
-  void list.reload()
+  void list.reload(JSON.stringify([tab.value, type.value, appliedKeyword]))
 }
 
 function switchTab(t: 'pending' | 'done'): void {
@@ -80,10 +80,16 @@ const onNotice = (items: IncomingNotice[]) => {
   if (visible && canHandle.value && items.some((i) => i.type !== 'REGISTRATION_APPROVED')) void list.refresh()
 }
 
+let showAllPending = false
+function onViewAll(target: string): void {
+  if (target === 'task') showAllPending = true
+}
+
 onLoad(async () => {
   if (!(await requireLogin())) return
   ready.value = true
   uni.$on(NOTICE_EVENT, onNotice)
+  uni.$on('eas:view-all', onViewAll)
   if (canHandle.value) reload()
 })
 
@@ -91,13 +97,20 @@ onHide(() => { visible = false })
 onShow(() => {
   visible = true
   notice.applyBadge()
-  // 从审批页返回后刷新待办
-  if (ready.value && canHandle.value) void list.refresh()
+  if (!ready.value || !canHandle.value) return
+  if (showAllPending) {
+    showAllPending = false
+    tab.value = 'pending'
+    clearFilter()
+  } else void list.refresh()
 })
 
-onUnload(() => uni.$off(NOTICE_EVENT, onNotice))
+onUnload(() => {
+  uni.$off(NOTICE_EVENT, onNotice)
+  uni.$off('eas:view-all', onViewAll)
+})
 onPullDownRefresh(() => (canHandle.value ? reload() : uni.stopPullDownRefresh()))
-onReachBottom(() => void list.loadMore())
+onReachBottom(() => { if (canHandle.value) void list.loadMore() })
 </script>
 
 <template>
@@ -152,17 +165,18 @@ onReachBottom(() => void list.loadMore())
             <!-- 已办：我处理的节点、我的处理结果，再跟申请当前的状态 -->
             <view v-else class="row wrap flex1 done-tags">
               <text class="tag">{{ t.nodeName }}</text>
-              <text class="tag" :class="{ 'tag-green': t.status === 'APPROVED', 'tag-red': t.status === 'REJECTED' }">{{ TASK_STATUS_LABEL[t.status] }}</text>
+              <text class="tag" :class="{ 'tag-green': t.status === 'APPROVED', 'tag-red': t.status === 'REJECTED' }">{{ t.status === 'APPROVED' ? '我已同意' : t.status === 'REJECTED' ? '我已驳回' : TASK_STATUS_LABEL[t.status] }}</text>
               <!-- 我驳回的申请必然是「已驳回」，不再重复一枚 -->
-              <view v-if="!(t.status === 'REJECTED' && t.appStatus === 'REJECTED')" class="done-status"><StatusTag :status="t.appStatus" /></view>
+              <view v-if="!(t.status === 'REJECTED' && t.appStatus === 'REJECTED')" class="done-status row"><text class="muted">申请：</text><StatusTag :status="t.appStatus" /></view>
             </view>
             <text class="muted">{{ fmtShort(tab === 'done' ? t.actedAt : t.createdAt) }}</text>
           </view>
-          <view v-if="tab === 'done' && t.comment" class="muted ellipsis line comment">意见：{{ t.comment }}</view>
+          <view v-if="tab === 'done' && t.comment" class="muted ellipsis line comment">{{ taskCommentLabel(t.status) }}：{{ t.comment }}</view>
         </view>
 
+        <EmptyState v-if="list.failed.value && !list.items.value.length" kind="none" text="审批记录加载失败" action-text="重试" @action="reload" />
         <EmptyState
-          v-if="list.loaded.value && !list.items.value.length"
+          v-else-if="list.loaded.value && !list.items.value.length"
           :kind="hasFilter ? 'search' : 'tray'"
           :text="hasFilter ? '没有符合条件的记录' : tab === 'pending' ? '暂无待办' : '暂无已办记录'"
           :action-text="hasFilter ? '清空筛选' : ''"

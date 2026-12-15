@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 工作台：套色横幅插画与问候在顶；左栏待你审批（或我的申请最近 5 条）、发起申请、管理入口；右栏我的申请账单、最近通知。
 // 每张单据独立加载、独立失败
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { api } from '@/lib/api'
 import { errorText } from '@/lib/errors'
@@ -11,14 +11,13 @@ import { useAuthStore } from '@/stores/auth'
 import { noticeTarget, useNoticeStore } from '@/stores/notice'
 import ApplyEntryCard from '@/components/ApplyEntryCard.vue'
 import MoneyText from '@/components/MoneyText.vue'
+import { useActivityCards, useCard } from '@/components/workbench/cards'
 import { ago, dateLine, shortDesc } from '@/components/workbench/format'
 import type {
   ApplicationSummary,
   AppStatus,
   AppType,
   NotificationItem,
-  PageResponse,
-  PersonalStats,
   TaskItem,
   TemplateOption,
 } from '@/lib/types'
@@ -26,25 +25,6 @@ import type {
 const auth = useAuthStore()
 const notice = useNoticeStore()
 const router = useRouter()
-
-/** 分节数据：各自的 loading / error，互不影响 */
-function useCard<T>(fn: () => Promise<T>) {
-  const data = shallowRef<T | null>(null)
-  const loading = ref(false)
-  const error = ref<string | null>(null)
-  async function load() {
-    loading.value = true
-    error.value = null
-    try {
-      data.value = await fn()
-    } catch (e) {
-      error.value = errorText(e, '加载失败')
-    } finally {
-      loading.value = false
-    }
-  }
-  return { data, loading, error, load }
-}
 
 const me = computed(() => auth.me)
 const canTask = computed(() => auth.can('TASK_HANDLE'))
@@ -78,7 +58,7 @@ const roles = computed(() =>
 
 // ---------- 待你审批（前 5 条） ----------
 
-const pending = useCard<PageResponse<TaskItem>>(() => api.tasks.pending({ page: 1, size: 5 }))
+const { pending, personal, mineRecent, refresh } = useActivityCards(canTask, canCreate)
 const pendingIsEmpty = computed(() => pending.data.value?.total === 0)
 
 function taskTarget(t: TaskItem) {
@@ -86,10 +66,6 @@ function taskTarget(t: TaskItem) {
 }
 
 // ---------- 我的申请：没有审批权限时左栏列最近 5 条 ----------
-
-const mineRecent = useCard<PageResponse<ApplicationSummary>>(() =>
-  api.applications.list({ scope: 'mine', page: 1, size: 5 }),
-)
 
 function appTarget(a: ApplicationSummary): RouteLocationRaw {
   return a.status === 'DRAFT' ? `/applications/${a.id}/edit` : `/applications/${a.id}`
@@ -113,7 +89,6 @@ const LEDGER_TONE: Record<AppStatus, LedgerTone> = {
   DRAFT: 'draft',
   WITHDRAWN: 'muted',
 }
-const personal = useCard<PersonalStats>(() => api.stats.personal())
 const hasApplications = computed(() =>
   Object.values(personal.data.value?.statusCounts ?? {}).some((n) => (n ?? 0) > 0),
 )
@@ -187,12 +162,8 @@ const pendingRegs = useCard(async () => {
 })
 
 onMounted(() => {
-  if (canTask.value) void pending.load()
-  if (canCreate.value) {
-    void personal.load()
-    void templates.load()
-    void mineRecent.load()
-  }
+  refresh()
+  if (canCreate.value) void templates.load()
   if (isAdmin.value && auth.can('ADMIN_USER')) void pendingRegs.load()
   void loadRecent()
 })

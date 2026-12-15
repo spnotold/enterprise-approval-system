@@ -85,9 +85,9 @@ watch(applicationContext.applicantId, (applicantId) => {
 })
 
 // 实时通知：保留未读角标、用户提醒、详情页自动刷新与通知点击行为。
+watch(() => notice.lastAppEvent, (event) => { if (event) void refreshPending() })
 useSse((e) => {
   notice.onEvent(e)
-  void refreshPending()
   const target = noticeTarget(e)
   const n = ElNotification({
     title: NOTIFICATION_TYPE_LABEL[e.type] ?? '新通知',

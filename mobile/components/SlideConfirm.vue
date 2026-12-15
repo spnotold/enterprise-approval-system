@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 滑动同意：把滑块拖到轨道 ≥ 90% 处松手才触发 confirm，中途松手或被系统打断（touchcancel）都回弹；单点滑块提示操作方式。
-// H5 另支持鼠标拖动，以及 Tab 聚焦后按两次 Enter / 空格确认；小程序端保持纯触摸滑动。
+// H5 另支持鼠标拖动；仅非触屏桌面允许 Tab 聚焦后按两次 Enter / 空格确认。小程序保持纯触摸滑动。
 // 成功时短振动；loading 时不可再拖；提交失败由父组件调用 reset() 复位。手势判定见 utils/slideGesture。
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { initialSlide, reduceSlide, type SlideEvent } from '@/utils/slideGesture'
@@ -58,7 +58,13 @@ function measure(retries = 0): void {
 const locked = computed(() => props.disabled || props.loading || confirmed.value)
 /** 拖动时轨道文字随进度淡出 */
 const hintOpacity = computed(() => (confirmed.value || maxLeft.value <= 0 ? 1 : Math.max(0, 1 - (left.value / maxLeft.value) * 1.6)))
-const hintText = computed(() => (confirmed.value ? props.doneText : armed.value ? '再按一次 Enter 或空格确认' : props.text))
+const hintText = computed(() => {
+  if (confirmed.value) return props.doneText
+  // #ifdef H5
+  if (armed.value) return '再按一次 Enter 或空格确认'
+  // #endif
+  return props.text
+})
 const percent = computed(() => (confirmed.value ? 100 : maxLeft.value > 0 ? Math.round((left.value / maxLeft.value) * 100) : 0))
 
 function vibrate(): void {
@@ -96,6 +102,11 @@ function begin(x: number, y: number): boolean {
 }
 
 function onTouchStart(e: TouchLike): void {
+  // #ifdef H5
+  // 部分 WebView 不上报触屏能力，实际触摸后本次面板只接受滑动。
+  touched = true
+  syncKeyboard()
+  // #endif
   const p = point(e)
   begin(p.x, p.y)
 }
@@ -116,6 +127,22 @@ function onTouchCancel(): void {
 }
 
 // #ifdef H5
+const keyboardEnabled = ref(false)
+let touched = false
+
+function syncKeyboard(): void {
+  // 手机尺寸的 H5 也可能上报鼠标（如桌面模拟的竖屏或横屏）。
+  const desktopSize = window.innerWidth >= 768 && window.innerHeight >= 480
+  keyboardEnabled.value = desktopSize && !touched && !navigator.maxTouchPoints && !window.matchMedia?.('(any-pointer: coarse)').matches
+  if (!keyboardEnabled.value && armed.value) dispatch({ type: 'disarm' })
+}
+
+onMounted(() => {
+  syncKeyboard()
+  window.addEventListener('resize', syncKeyboard)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', syncKeyboard))
+
 function onMouseMove(e: MouseEvent): void {
   dispatch({ type: 'move', x: e.clientX, y: e.clientY, maxLeft: maxLeft.value })
 }
@@ -146,6 +173,8 @@ function onMouseDown(e: MouseLike): void {
 }
 
 function onKeyDown(e: KeyboardEvent): void {
+  syncKeyboard()
+  if (!keyboardEnabled.value) return
   if (e.key === 'Escape') {
     dispatch({ type: 'disarm' })
     return
@@ -182,9 +211,9 @@ onBeforeUnmount(clearArm)
         class="slide-knob"
         :class="{ dragging }"
         :style="{ transform: `translateX(${left}px)` }"
-        :tabindex="disabled || loading ? -1 : 0"
+        :tabindex="keyboardEnabled && !locked ? 0 : -1"
         role="slider"
-        :aria-label="`${text}，或按两次 Enter / 空格确认`"
+        :aria-label="keyboardEnabled && !locked ? `${text}，或按两次 Enter / 空格确认` : text"
         aria-valuemin="0"
         aria-valuemax="100"
         :aria-valuenow="percent"

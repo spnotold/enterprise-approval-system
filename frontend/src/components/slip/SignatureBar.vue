@@ -5,7 +5,8 @@ import type { FlowNodeView, FlowView, TaskView } from '@/lib/types'
 import { fmtDateTime } from '@/lib/datetime'
 import Stamp from './Stamp.vue'
 import { nodeKeyOf, useSlipHover } from './hover'
-import { signatureWaitDays } from './detailPresentation'
+import { NODE_STATUS_LABEL } from '@/lib/labels'
+import { signatureWaitDays, signProgress, taskCommentLabel } from './detailPresentation'
 
 const props = withDefaults(
   defineProps<{
@@ -60,24 +61,18 @@ function toCell(node: FlowNodeView): Cell {
   const pendingTasks = node.tasks.filter((task) => task.status === 'PENDING')
   const fallback = node.candidates.length ? node.candidates : node.assignee ? [node.assignee] : []
   const pending = state === 'active' ? (pendingTasks.length ? pendingTasks.map((t) => t.assignee) : fallback).map((u) => u.realName) : []
-  const progress =
-    node.mode === 'COUNTERSIGN'
-      ? `会签 ${node.approvedCount ?? 0}/${node.requiredCount || node.candidates.length || 0}`
-      : node.mode === 'OR_SIGN'
-        ? `或签 ${node.candidates.length} 人任一`
-        : null
   const notes = rows
     .filter((row) => row.task.comment)
     .map((row) => ({
       who: row.task.assignee.realName,
-      label: row.result === 'reject' ? '驳回理由' : row.result === 'transfer' ? '转办说明' : '意见',
+      label: taskCommentLabel(row.task.status),
       text: row.task.comment ?? '',
       reject: row.result === 'reject',
     }))
   return {
     key: nodeKeyOf(node), node, state, rows, pending,
     waitingDays: state === 'active' ? signatureWaitDays(node, pendingTasks, props.now) : null,
-    progress, notes,
+    progress: signProgress(node), notes,
   }
 }
 
@@ -131,7 +126,7 @@ function cellLabel(cell: Cell): string {
   }
   else if (cell.state === 'skipped') parts.push('已跳过')
   else if (cell.state === 'canceled') parts.push('已取消')
-  else if (cell.state === 'waiting') parts.push('未到')
+  else if (cell.state === 'waiting') parts.push(NODE_STATUS_LABEL[cell.node.status])
   for (const row of cell.rows) parts.push(`${row.task.assignee.realName} ${RESULT_TEXT[row.result]} ${shortTime(row.task.actedAt)}`)
   return parts.join('，')
 }
@@ -181,7 +176,7 @@ function cellLabel(cell: Cell): string {
                 <span class="pending-who">{{ cell.pending.join('、') || '待分配' }}</span>
                 <span class="pending-label">处理中<span v-if="cell.waitingDays !== null && cell.waitingDays > 0">，已等 {{ cell.waitingDays }} 天</span></span>
               </span>
-              <span v-else-if="cell.state === 'waiting'" class="aside">未到</span>
+              <span v-else-if="cell.state === 'waiting'" class="aside">{{ NODE_STATUS_LABEL[cell.node.status] }}</span>
               <span v-else-if="cell.state === 'skipped'" class="aside">已跳过</span>
               <span v-else-if="cell.state === 'canceled'" class="aside">已取消</span>
               <span v-if="cell.progress && cell.state !== 'skipped' && cell.state !== 'waiting'" class="aside">{{ cell.progress }}</span>

@@ -1,5 +1,5 @@
 // 由 tokens.css 里的基础色推出 Element Plus 的 --el-color-*-light-N / dark-2 及几个中性色，写回 tokens.css 的标记区间。
-// 规则（见 docs/ui/ui_design.md 第 2 节）：light-N = 色与单据纸按 N×10% 混合（套色的浅色都是墨和纸调出来的，不掺白），dark-2 = 色与黑按 20% 混合。
+// 规则（见 docs/02-设计文档/界面/ui_design.md 第 2 节）：light-N = 色与单据纸按 N×10% 混合（套色的浅色都是墨和纸调出来的，不掺白），dark-2 = 色与黑按 20% 混合。
 // 用法：
 //   node scripts/generate-theme-colors.mjs           打印生成的区间
 //   node scripts/generate-theme-colors.mjs --write   写回 tokens.css

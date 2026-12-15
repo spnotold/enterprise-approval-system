@@ -46,7 +46,8 @@ const greeting = computed(() => {
   return h < 6 ? '夜深了' : h < 12 ? '上午好' : h < 18 ? '下午好' : '晚上好'
 })
 
-const pendingCount = computed(() => stats.value?.pendingTaskCount ?? state.pendingTotal ?? 0)
+// 待办数与卡片使用同一批数据；仅列表请求失败时才参考统计接口。
+const pendingCount = computed(() => pendingError.value ? (statsError.value ? 0 : stats.value?.pendingTaskCount ?? 0) : state.pendingTotal ?? 0)
 
 const statusCounts = computed(() => stats.value?.statusCounts ?? null)
 const totalStatusCount = computed(() => {
@@ -155,6 +156,12 @@ async function tapNotice(n: NotificationItem): Promise<void> {
   openLink(n)
 }
 
+function viewAll(target: 'task' | 'notice'): void {
+  // switchTab 不带参数；首次进入默认显示全部，已打开的页面在下次显示时重置筛选。
+  uni.$emit('eas:view-all', target)
+  go(`/pages/${target}/list`)
+}
+
 function startTemplate(t: TemplateOption): void {
   goForm(t.bizType, { templateId: t.category === 'CUSTOM' ? t.id : null })
 }
@@ -167,7 +174,7 @@ function startTemplate(t: TemplateOption): void {
     <view class="home-banner">
       <image
         class="home-banner-bg"
-        src="/static/illustrations/m-home-banner.jpg"
+        :src="'/static/illustrations/m-home-banner.jpg'"
         mode="scaleToFill"
       />
       <view class="home-banner-content">
@@ -201,7 +208,7 @@ function startTemplate(t: TemplateOption): void {
         </view>
 
         <template v-else>
-          <view v-if="!pending.length" class="empty-hint muted">暂无待办</view>
+          <view v-if="!pending.length" class="empty-hint muted">{{ state.pendingLoading ? '加载中…' : '暂无待办' }}</view>
           <view
             v-for="t in pending.slice(0, 3)"
             :key="t.taskId"
@@ -224,7 +231,7 @@ function startTemplate(t: TemplateOption): void {
             </view>
             <view class="task-action-btn inked">处理</view>
           </view>
-          <view class="link-btn pending-all-btn" hover-class="is-pressed" hover-stay-time="60" @tap="go('/pages/task/list')">
+          <view class="link-btn pending-all-btn" hover-class="is-pressed" hover-stay-time="60" @tap="viewAll('task')">
             查看全部待办
           </view>
         </template>
@@ -242,6 +249,7 @@ function startTemplate(t: TemplateOption): void {
           <view class="link-btn" hover-class="is-pressed" hover-stay-time="60" @tap="retryStats">重试</view>
         </view>
 
+        <view v-else-if="!stats && state.statsLoading" class="empty-hint muted">加载中…</view>
         <view v-else>
           <!-- 状态比例条 -->
           <view class="status-bar" aria-hidden="true">
@@ -286,7 +294,7 @@ function startTemplate(t: TemplateOption): void {
           <view class="link-btn" hover-class="is-pressed" hover-stay-time="60" @tap="retryTemplates">重试</view>
         </view>
 
-        <view v-else-if="!templates.length" class="empty-hint muted">暂无可发起的模板</view>
+        <view v-else-if="!templates.length" class="empty-hint muted">{{ state.templatesLoading ? '加载中…' : '暂无可发起的模板' }}</view>
 
         <view v-else class="home-apply-grid">
           <view
@@ -310,7 +318,7 @@ function startTemplate(t: TemplateOption): void {
     <view class="card">
       <view class="card-title">
         <text>最近通知</text>
-        <view class="link-btn" hover-class="is-pressed" hover-stay-time="60" @tap="go('/pages/notice/list')">查看全部通知</view>
+        <view class="link-btn" hover-class="is-pressed" hover-stay-time="60" @tap="viewAll('notice')">查看全部通知</view>
       </view>
 
       <view v-if="noticesError" class="section-error">
@@ -319,7 +327,7 @@ function startTemplate(t: TemplateOption): void {
       </view>
 
       <template v-else>
-        <view v-if="!notices.length" class="empty-hint muted">暂无通知</view>
+        <view v-if="!notices.length" class="empty-hint muted">{{ !ready || state.noticesLoading ? '加载中…' : '暂无通知' }}</view>
         <view
           v-for="n in notices"
           :key="n.id"

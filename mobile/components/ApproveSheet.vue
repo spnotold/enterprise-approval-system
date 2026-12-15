@@ -9,7 +9,7 @@ import { newIdemKey } from '@/lib/idem'
 import type { ActionResult } from '@/lib/types'
 import BottomSheet from '@/components/BottomSheet.vue'
 import SlideConfirm from '@/components/SlideConfirm.vue'
-import { confirm, showError } from '@/utils/feedback'
+import { confirm, showError, toast } from '@/utils/feedback'
 import { inputValue, type UniInputEvent } from '@/utils/uniEvent'
 
 const props = defineProps<{
@@ -31,6 +31,7 @@ const error = ref('')
 const busy = ref(false)
 const focused = ref(false)
 let idemKey = ''
+let openedTaskId: number | null = null
 const slider = ref<InstanceType<typeof SlideConfirm> | null>(null)
 
 watch(
@@ -39,10 +40,19 @@ watch(
     if (v) {
       comment.value = ''
       error.value = ''
+      openedTaskId = props.taskId
       idemKey = newIdemKey()
     }
   },
 )
+
+// 转办、撤回或其他人完成或签后，旧面板不能继续操作，更不能把意见带给另一项待办。
+watch([() => props.taskId, busy], ([taskId, sending]) => {
+  if (props.visible && !sending && taskId !== openedTaskId) {
+    emit('close')
+    toast('待办已变化，请查看最新审批进度')
+  }
+})
 
 const isReject = computed(() => props.mode === 'reject')
 const length = computed(() => comment.value.trim().length)
@@ -54,7 +64,10 @@ function onInput(e: Event | UniInputEvent): void {
 
 /** 返回是否已成功提交 */
 async function submit(): Promise<boolean> {
-  if (busy.value || props.taskId === null || props.appVersion === null) return false
+  // 网络重试始终沿用用户确认时的待办、版本和操作。
+  const { taskId, appVersion, mode } = props
+  const key = idemKey
+  if (!props.visible || busy.value || taskId === null || taskId !== openedTaskId || appVersion === null) return false
   const text = comment.value.trim()
   if (isReject.value && (text.length < 5 || text.length > 500)) {
     error.value = '驳回理由需填写 5–500 字'
@@ -68,10 +81,10 @@ async function submit(): Promise<boolean> {
   try {
     for (;;) {
       try {
-        const r = isReject.value
-          ? await api.tasks.reject(props.taskId, { appVersion: props.appVersion, comment: text }, idemKey)
-          : await api.tasks.approve(props.taskId, { appVersion: props.appVersion, comment: text || null }, idemKey)
-        emit('done', r, props.mode)
+        const r = mode === 'reject'
+          ? await api.tasks.reject(taskId, { appVersion, comment: text }, key)
+          : await api.tasks.approve(taskId, { appVersion, comment: text || null }, key)
+        emit('done', r, mode)
         return true
       } catch (err) {
         const e = toApiError(err)
@@ -114,6 +127,7 @@ async function onSlideConfirm(): Promise<void> {
       class="textarea"
       :class="{ 'is-error': !!error, 'is-focus': focused }"
       :value="comment"
+      :disabled="busy"
       :placeholder="isReject ? '请说明驳回原因，5–500 字，申请人将看到该理由' : '可填写审批意见'"
       placeholder-class="placeholder"
       maxlength="500"
@@ -129,7 +143,7 @@ async function onSlideConfirm(): Promise<void> {
     </view>
     <view v-if="isReject" class="field-help">驳回后本次审批结束，申请人可复制修改后重新提交。</view>
     <template #footer>
-      <button v-if="isReject" class="btn btn-block btn-danger" :loading="busy" :disabled="busy" @tap="submit">
+      <button v-if="isReject" class="btn btn-block btn-danger" :loading="busy" :disabled="busy || taskId === null" @tap="submit">
         确认驳回
       </button>
       <SlideConfirm v-else ref="slider" :loading="busy" :disabled="taskId === null" @confirm="onSlideConfirm" />

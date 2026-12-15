@@ -1,4 +1,4 @@
-/* 待办与申请列表共享的行交互，设计依据 docs/ui/ui_design.md 5.3。 */
+/* 待办与申请列表共享的行交互，设计依据 docs/02-设计文档/界面/ui_design.md 5.3。 */
 /* 行悬停底色、首列 3px primary 竖线、行内操作的显隐（悬停 / 聚焦显示，触屏与窄屏常显）已在 main.css 对所有 el-table 生效；
    这里只留列表专用的部分。 */
 
@@ -21,7 +21,7 @@
 .eas-tnum {
   font-variant-numeric: tabular-nums;
 }
-/* 列表里的金额：展示字 16px（docs/ui/ui_design.md 第 3 节） */
+/* 列表里的金额：展示字 16px（docs/02-设计文档/界面/ui_design.md 第 3 节） */
 .eas-row-table .money {
   font-family: var(--eas-font-display);
   font-size: var(--eas-fs-md);

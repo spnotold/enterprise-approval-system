@@ -35,7 +35,7 @@ const typeOptions = toOptions(APP_TYPE_LABEL)
 const statusOptions = computed(() =>
   toOptions(APP_STATUS_LABEL).filter((o) => props.scope === 'mine' || o.value !== 'DRAFT'),
 )
-/** 状态筛选文字前的色块：与状态胶囊同色（docs/ui/ui_design.md 第 2 节状态映射） */
+/** 状态筛选文字前的色块：与状态胶囊同色（docs/02-设计文档/界面/ui_design.md 第 2 节状态映射） */
 const STATUS_SWATCH: Record<AppStatus, string> = {
   DRAFT: 'var(--eas-tab)',
   IN_APPROVAL: 'var(--eas-sky)',

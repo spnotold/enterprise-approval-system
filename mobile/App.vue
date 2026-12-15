@@ -26,7 +26,7 @@ onHide(() => realtime.onAppHide())
 <style>
 @import './styles/tokens.css';
 
-/* 全局样式（套色，docs/ui/ui_design.md 第 9 节）：基准宽度 750rpx，触控目标不小于 88rpx */
+/* 全局样式（套色，docs/02-设计文档/界面/ui_design.md 第 9 节）：基准宽度 750rpx，触控目标不小于 88rpx */
 page {
   background-color: var(--eas-desk);
   color: var(--eas-ink);

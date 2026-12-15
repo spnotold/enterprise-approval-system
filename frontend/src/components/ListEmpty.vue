@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 空状态（docs/ui/ui_design.md 5.9）：居中圆形插画（背后芥黄错版圆）+ 展示字标题 + 一句说明 + 操作按钮。
+// 空状态（docs/02-设计文档/界面/ui_design.md 5.9）：居中圆形插画（背后芥黄错版圆）+ 展示字标题 + 一句说明 + 操作按钮。
 // 普通空列表用 empty-tray，筛选后无结果用 empty-search；下一步的操作放 action 插槽（默认插槽同样可用，兼容旧写法）。
 import { computed } from 'vue'
 import emptyTray from '@/assets/illustrations/empty-tray.webp'

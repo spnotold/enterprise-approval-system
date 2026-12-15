@@ -250,15 +250,17 @@ export interface PurchasePairRuleModel {
 }
 
 /**
- * 采购成对字段约束：线上报价（channel=ONLINE）需购买链接；单一来源需说明（至少 20 字）。
+ * 采购成对字段约束：线上报价（channel=ONLINE）需购买链接和图片截图；单一来源需说明（至少 20 字）。
  * 保存草稿（full=false）不产生这些错误。
  */
 export function purchasePairRuleErrors(m: PurchasePairRuleModel, full: boolean): Record<string, string> {
   const e: Record<string, string> = {}
   if (!full) return e
   m.quotes.forEach((q, i) => {
-    if (!isEmptyQuote(q) && q.channel === 'ONLINE' && blank(q.url)) {
-      e[`quotes[${i}].url`] = '线上报价必须填写购买链接'
+    if (isEmptyQuote(q) || q.channel !== 'ONLINE') return
+    if (blank(q.url)) e[`quotes[${i}].url`] = '线上报价必须填写购买链接'
+    if (!q.attachments.some((a) => a.contentType === 'image/jpeg' || a.contentType === 'image/png')) {
+      e[`quotes[${i}].attachmentIds`] = '线上报价至少上传 1 张购买截图（JPEG 或 PNG）'
     }
   })
   if (m.singleSource && textLength(m.singleSourceReason) < 20) {

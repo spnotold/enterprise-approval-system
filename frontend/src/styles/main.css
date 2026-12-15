@@ -1,4 +1,4 @@
-/* 全局样式（设计见 docs/ui/ui_design.md 第三版「套色」，token 见 tokens.css）；类名被各页面共用，只改样式不改类名 */
+/* 全局样式（设计见 docs/02-设计文档/界面/ui_design.md 第三版「套色」，token 见 tokens.css）；类名被各页面共用，只改样式不改类名 */
 html,
 body,
 #app {

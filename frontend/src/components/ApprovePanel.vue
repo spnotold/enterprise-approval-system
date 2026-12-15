@@ -9,12 +9,14 @@ import { newIdemKey } from '@/lib/idem'
 import { useAction } from '@/composables/useAction'
 import { ApiError } from '@/lib/errors'
 import { sessionGeneration } from '@/stores/auth'
+import { approvalFeedback } from './slip/detailPresentation'
 
 const props = withDefaults(
   defineProps<{
     taskId: number
     /** 申请当前 version，作为 appVersion 提交 */
     appVersion: number
+    nodeSeq: number | null
     disabled?: boolean
     refreshing?: boolean
     refreshError?: string | null
@@ -98,6 +100,7 @@ async function confirm() {
   const generation = sessionGeneration()
   const taskId = props.taskId
   const appVersion = props.appVersion
+  const nodeSeq = props.nodeSeq
   const pending = run({
     idemKey: idemKey.value,
     action: (key) => {
@@ -107,12 +110,7 @@ async function confirm() {
         ? api.tasks.approve(taskId, { appVersion, comment: text || null }, key)
         : api.tasks.reject(taskId, { appVersion, comment: text }, key)
     },
-    success: (res) =>
-      mode.value === 'REJECT'
-        ? '已驳回'
-        : res.status === 'APPROVED'
-          ? '已同意，审批流程结束'
-          : `已同意，下一审批人：${res.currentNode?.assigneeName ?? '—'}`,
+    success: (result) => approvalFeedback(result, nodeSeq),
     onConflict: () => {
       visible.value = false
       emit('refresh')

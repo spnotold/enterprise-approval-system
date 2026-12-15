@@ -1,4 +1,5 @@
 import type {
+  ActionResult,
   AppAction,
   AppStatus,
   AppType,
@@ -69,6 +70,22 @@ export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
   REJECTED: '已驳回',
   CANCELED: '已取消',
   TRANSFERRED: '已转办',
+}
+
+export function taskCommentLabel(status: TaskStatus): string {
+  if (status === 'TRANSFERRED') return '转办原因'
+  if (status === 'REJECTED') return '驳回理由'
+  return '意见'
+}
+
+/** 同意后仍在审批中，可能是会签尚未集齐，也可能已到下一有效节点。 */
+export function approvalResultText(result: ActionResult, handledSeq: number | null): string {
+  if (result.status === 'REJECTED') return '已驳回'
+  if (result.status === 'APPROVED') return '已同意，审批完成'
+  const node = result.currentNode
+  if (!node || handledSeq === null || node.seq < handledSeq) return '已同意'
+  if (node.seq === handledSeq) return `已同意，等待${node.assigneeName || '其他审批人'}会签`
+  return `已同意，已流转至${node.name}${node.assigneeName ? `（${node.assigneeName}）` : ''}`
 }
 
 export const LOG_ACTION_LABEL: Record<LogAction, string> = {

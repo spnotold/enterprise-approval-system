@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { FlowNodeView } from '@/lib/types'
-import { detailBackLabel, detailStatusSentence, signatureWaitDays } from './detailPresentation'
+import { APP_STATUS_LABEL, TASK_STATUS_LABEL } from '@/lib/labels'
+import {
+  approvalFeedback, detailBackLabel, detailStatusSentence, logStatusChange,
+  signatureWaitDays, signProgress, taskCommentLabel,
+} from './detailPresentation'
 
 const wu = { id: 2, realName: '吴审' }
 const li = { id: 3, realName: '李研' }
@@ -42,6 +46,41 @@ describe('detail presentation', () => {
     expect(detailBackLabel('/applications/mine')).toBe('返回我的申请')
     expect(detailBackLabel('/applications/42')).toBe('返回')
     expect(detailBackLabel(null)).toBe('返回')
+  })
+})
+
+describe('approval messages and history', () => {
+  it('does not infer a new step from a transfer or partial countersign', () => {
+    expect(logStatusChange({ fromStatus: 'IN_APPROVAL', toStatus: 'IN_APPROVAL' })).toBe('仍在审批中')
+    expect(taskCommentLabel('TRANSFERRED')).toBe('转办原因')
+    expect(taskCommentLabel('REJECTED')).toBe('驳回理由')
+    expect(taskCommentLabel('APPROVED')).toBe('意见')
+  })
+  it('shows real status changes without inventing missing history', () => {
+    expect(logStatusChange({ fromStatus: 'DRAFT', toStatus: 'IN_APPROVAL' })).toBe('草稿 → 审批中')
+    expect(logStatusChange({ fromStatus: 'IN_APPROVAL', toStatus: 'APPROVED' })).toBe('审批中 → 已通过')
+    expect(logStatusChange({ fromStatus: 'IN_APPROVAL', toStatus: 'REJECTED' })).toBe('审批中 → 已驳回')
+    expect(logStatusChange({ fromStatus: null, toStatus: 'WITHDRAWN' })).toBe('已撤回')
+    expect(logStatusChange({ fromStatus: null, toStatus: null })).toBe('—')
+  })
+  it('distinguishes my decision from the result of the whole application', () => {
+    const currentNode = { seq: active.seq, name: active.name, assigneeName: wu.realName }
+    expect(approvalFeedback({ status: 'IN_APPROVAL', currentNode }, active.seq)).toBe('已同意，等待吴审会签')
+    expect(approvalFeedback({ status: 'IN_APPROVAL', currentNode }, 1)).toBe('已同意，已流转至财务审批（吴审）')
+    expect(approvalFeedback({ status: 'IN_APPROVAL', currentNode: null }, active.seq)).toBe('已同意，申请仍在审批中')
+    expect(approvalFeedback({ status: 'APPROVED', currentNode: null }, active.seq)).toBe('已同意，审批流程结束')
+    expect(approvalFeedback({ status: 'REJECTED', currentNode: null }, active.seq)).toBe('已驳回')
+    expect(TASK_STATUS_LABEL.APPROVED).toBe('已同意')
+    expect(APP_STATUS_LABEL.APPROVED).toBe('已通过')
+  })
+  it('shows actual signing progress, not a fictitious count for skipped steps', () => {
+    expect(signProgress(active)).toBe('会签 1/2')
+    expect(signProgress({ ...active, mode: 'OR_SIGN' })).toBe('或签（2 人中任一人）')
+    expect(signProgress({ ...active, mode: 'OR_SIGN', status: 'SKIPPED', effective: false, candidates: [] })).toBeNull()
+    expect(signProgress({ ...active, status: 'NOT_REACHED' })).toBeNull()
+    expect(signProgress({ ...active, mode: 'SINGLE' })).toBeNull()
+    expect(signProgress({ ...active, status: 'WAITING' })).not.toContain('1/2')
+    expect(signProgress({ ...active, mode: 'OR_SIGN', candidates: [li] })).toBe('或签（1 人）')
   })
 })
 

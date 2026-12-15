@@ -37,7 +37,7 @@ defineProps<{
       </view>
       <FlowTimeline :flow="detail.flow" />
     </view>
-    <view v-if="detail.viewMode !== 'LINKED'" class="panel">
+    <view v-if="detail.viewMode !== 'LINKED' && (detail.status !== 'DRAFT' || detail.logs.length)" class="panel">
       <view class="panel-title">审批日志</view>
       <LogList :logs="detail.logs" />
     </view>

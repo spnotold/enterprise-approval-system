@@ -77,6 +77,7 @@ export function validatePurchase(m: PurchaseForm, full: boolean): FieldError[] {
   max('selectionReason', m.selectionReason, 500); max('notLowestReason', m.notLowestReason, 500)
   const items = compactRows(m.items, emptyPurchaseRow), quotes = compactRows(m.quotes, emptyQuoteRow)
   if (items.kept.length > 50) add('items', '采购明细最多 50 条')
+  if (quotes.kept.length > 20) add('quotes', '供应商报价最多 20 家')
   const suppliers = new Map<string, number>()
   m.items.forEach((r, i) => {
     if (emptyPurchaseRow(r)) return
@@ -100,7 +101,9 @@ export function validatePurchase(m: PurchaseForm, full: boolean): FieldError[] {
     if (!name) add(`${p}.supplierName`, '请填写供应商')
     if (q.quoteAmountCents === null || q.quoteAmountCents <= 0) add(`${p}.quoteAmountCents`, '报价金额必须大于 0')
     if (q.channel === 'ONLINE' && !q.url.trim()) add(`${p}.url`, '线上报价必须填写购买链接')
-    if (q.channel === 'ONLINE' && !q.attachments.length) add(`${p}.attachmentIds`, '线上报价至少上传 1 张截图或报价单')
+    if (q.channel === 'ONLINE' && !q.attachments.some(a => a.contentType === 'image/jpeg' || a.contentType === 'image/png')) {
+      add(`${p}.attachmentIds`, '线上报价至少上传 1 张购买截图（JPEG 或 PNG）')
+    }
     if (q.channel === 'OFFLINE' && !q.attachments.length && !q.description.trim()) add(`${p}.attachmentIds`, '请上传报价单或填写报价说明')
   })
   if (!full) return errors

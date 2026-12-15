@@ -12,7 +12,7 @@
 | 系 | 人工智能系 |
 | 专　　业 | 人工智能 |
 | 指导教师 | 胡晓军 |
-| 提交日期 | 2026 年 11 月 16 日前 |
+| 设计稿截止日期 | 2026 年 11 月 16 日 |
 
 # 1 项目环境
 
@@ -56,34 +56,34 @@ Web 端：
 
 ```text title="enterprise-approval-system/"
 enterprise-approval-system
-│  .gitignore
-│  docker-compose.yml         # docker 配置文件
-│  docker-compose.dev.yml     # 本地开发：发布依赖服务端口
-│  README.md
-│  template.env               # .env 模板
+│  00-提交说明.txt            # 提交包的阅读顺序和启动命令
+│  README.md                  # 部署、开发和微信小程序配置
+│  docker-compose.yml         # 网站和依赖服务
+│  docker-compose.dev.yml     # 本机开发时使用
+│  template.env               # 环境变量模板
+│  SHA256SUMS                 # 提交包的文件校验表
 │
-├─backend                     # 后端
-├─frontend                    # Web 前端
-├─mobile                      # 移动端（uni-app）
-├─nginx                       # Nginx 配置与镜像构建
-├─minio
-│     Dockerfile              # 从固定提交的源码编译 minio 与 mc
-├─db
-│  │  Dockerfile              # postgres:16-alpine + 初始化脚本
-│  └─init
-│        01_create_app_user.sh    # 创建运行账号 eas_app，设置默认权限
+├─backend                     # Java 后端
+├─frontend                    # 电脑端
+├─mobile                      # 手机网页与微信小程序
+├─nginx                       # 电脑端和手机网页的构建及代理
+├─minio                       # 附件存储镜像
+├─db                          # PostgreSQL 镜像和初始化脚本
+├─scripts
+│     init-demo.sh            # 生成本机演示配置
+├─版本记录
+│     git_log.txt             # 提交历史
+│     working_tree.txt        # 未提交的文件变动
 └─docs
-   │  design_document.md      # 设计文档
-   │  design_document.docx
-   │  user_guide.md           # 使用手册
-   │  test_report.md          # 测试报告
-   │  summary.md              # 总结
-   ├─experiment_report        # 实验报告（含封面）
-   ├─ui                       # 界面设计资料
-   │     ui_design.md         # 界面设计规范
-   │     ui_v3_foundation.md  # Web 组件与样式用法
-   │     ui_v3_mockup.html    # 第三版界面样稿
-   └─archive                  # 旧版样稿、验收录像、提交记录和开发交接记录
+   │  README.md               # 课程文档目录
+   ├─01-实验报告              # 实验报告和开发小结
+   ├─02-设计文档              # 系统设计、界面规范和样稿
+   ├─03-使用手册              # 操作步骤和练习用票据
+   ├─04-测试报告              # 用例、计数和实测记录
+   └─05-功能演示
+      │  README.md            # 主视频时间表
+      │  企业审批系统-功能演示-四案例版.mp4
+      └─分段录像              # 电脑与手机分屏、微信小程序
 ```
 
 `db/Dockerfile` 把 `db/init` 复制进 postgres 镜像的 `/docker-entrypoint-initdb.d`，只在数据卷首次初始化时执行（见 Q16）。
@@ -107,10 +107,10 @@ backend
 │  │  ├─repository    # Mapper 接口，定义数据库操作
 │  │  ├─response      # 统一响应格式与错误码
 │  │  └─service       # 服务层，处理核心业务逻辑
-│  │     ├─flow       # 流程引擎：审批人解析、状态流转
+│  │     ├─flow       # 审批委托、审批人解析和状态流转
 │  │     ├─notify     # 站内通知、SSE 推送、邮件投递
+│  │     ├─file/ocr   # 报销票据识别
 │  │     └─job        # 定时任务
-│  │
 │  └─resources
 │        application.yml        # 配置模板，敏感项取自环境变量
 │        application-demo.yml   # 演示环境配置
@@ -123,15 +123,15 @@ backend
    │  │  IntegrationTestBase.java  # 集成测试基类：临时库 + 演示数据
    │  │
    │  ├─security      # 越权、自审、管理员不能审批、首个管理员引导
-   │  ├─flow          # 状态流转、并发审批与撤回、幂等
+   │  ├─flow          # 委托与会签、并发审批与撤回、重复请求
    │  ├─biz           # 采购 / 差旅 / 报销规则、金额重算、票据去重
    │  ├─template      # 发布前校验、版本快照
    │  ├─notify        # 通知去重与隔离
    │  ├─admin         # 管理端、模板与统计
    │  ├─demo          # 演示数据初始化
    │  ├─job           # 定时清理任务
+   │  ├─service       # 票据识别和邮件重试
    │  └─review        # 代码审查问题的回归用例
-   │
    └─resources
          application-test.yml   # 测试配置
 ```
@@ -141,7 +141,7 @@ backend
 ```text title="frontend/"
 frontend
 │  .gitignore
-│  Dockerfile               # docker 配置文件
+│  package-lock.json        # 构建依赖版本
 │  index.html
 │  package.json             # Node.js 配置文件
 │  tsconfig.json
@@ -170,7 +170,7 @@ mobile
 │
 ├─pages                     # 页面
 ├─components                # 组件
-├─lib                       # 与 Web 端共用的 api / types / money
+├─lib                       # 共用接口、金额、票据和委托工具
 └─static                    # 图标等静态资源
 ```
 
@@ -257,7 +257,7 @@ erDiagram
 | process_template_dept | 模板适用部门 | PK(template_id, dept_id) |
 | process_template_version | 模板版本 | UK(template_id, version_no)；status ∈ DRAFT / PUBLISHED / ARCHIVED；form_schema、node_config 为 JSONB；每个模板至多一个 DRAFT、一个 PUBLISHED（部分唯一索引）；触发器禁止修改已发布版本 |
 | application | 申请主表 | app_no UK；type；status；applicant_id、dept_id（提交时固化）；amount_cents；current_node_seq；source_application_id（复制来源）；version（乐观锁）；deleted_at 只允许草稿 |
-| purchase_detail / purchase_item / purchase_quote | 采购 | 报价 UK(application_id, lower(supplier_name))；报价含 quote_date；线上报价必须有链接、单一来源必须有说明（提交时校验，见 Q5） |
+| purchase_detail / purchase_item / purchase_quote | 采购 | 报价 UK(application_id, lower(supplier_name))；报价含 quote_date；线上报价须有链接和截图、单一来源须有说明（提交时校验，见 Q5） |
 | travel_detail / travel_companion | 差旅 | CHECK(end_time ≥ start_time)；natural_days、duration_hours 由服务端写入；同行人为系统用户或文本姓名二选一 |
 | expense_type | 费用类型 | 被引用后只能停用 |
 | expense_detail / expense_item | 报销单与费用明细 | total_amount_cents；无票明细必须有原因（提交时校验，见 Q7）；UK(application_id, seq) |
@@ -327,7 +327,7 @@ erDiagram
 | 金额 | amount_cents | 整数分 | 服务端计算 = 数量 × 单价 |
 | 行备注 | remark | 文本 ≤ 200 | 选填 |
 
-报价比较（`purchase_quote`，至少 2 家；单一来源时至少 1 家）：
+报价比较（`purchase_quote`，2–20 家；单一来源时可仅 1 家）：
 
 | 字段 | 列 | 类型 | 规则 |
 |---|---|---|---|
@@ -337,7 +337,7 @@ erDiagram
 | 报价金额 | quote_amount_cents | 整数分 | 必填，> 0 |
 | 购买链接 | url | 文本 ≤ 500 | 线上报价必填，只允许 http / https |
 | 报价说明 | description | 文本 ≤ 1000 | 线下报价无附件时必填 |
-| 报价附件 / 截图 | attachment_ids | 附件列表 | 线上报价至少 1 个附件（截图或报价单，JPG／PNG／PDF） |
+| 报价附件 / 截图 | attachment_ids | 附件列表 | 线上每家至少 1 张截图（JPEG／PNG），可另附 PDF |
 
 采购选择（`purchase_detail`）：拟选报价 `selected_quote_id`（必填，必须属于本单）、选择理由 `selection_reason`、未选最低价理由 `not_lowest_reason`（未选最低价时 ≥ 10 字）、单一来源 `single_source` 及说明 `single_source_reason`（≥ 20 字）和说明材料。预计采购总额即拟选报价金额，由服务端写入 `application.amount_cents`。
 
@@ -892,7 +892,7 @@ public class FlowEngine {
 ### 4.1.7 接口层：REST API
 
 1. `AuthController`（`/api/auth`）：注册、登录、刷新令牌、退出、可用性检查、SSE 票据
-2. `MeController`（`/api/me`）：个人信息、修改密码、邮件提醒开关
+2. `MeController`（`/api/me`）：个人信息、修改密码、邮件提醒开关；`DelegationController`（`/api/me/delegations`）：限期个人审批委托
 3. `ApplicationController`（`/api/applications`）：
     1. 各类申请的新建与保存草稿
     2. 列表、详情、审批日志
@@ -901,7 +901,7 @@ public class FlowEngine {
     5. 催办【增强】、跨单重复票据提示【增强】
 4. `TaskController`（`/api/tasks`）：待办、已办、批准、驳回
 5. `TemplateController`（`/api/templates`）：可发起的模板、模板当前版本
-6. `FileController`（`/api/files`）：上传、预览、下载
+6. `FileController`（`/api/files`）：上传、预览、下载、报销票据 OCR
 7. `NotificationController`（`/api/notifications`）：列表、未读数、标记已读、全部已读、SSE 连接、增量拉取
 8. `StatsController`（`/api/stats`）：个人、本部门、财务、企业统计
 9. `admin` 包（`/api/admin/**`）：用户与注册审核、部门、角色、授权、模板设计与发布、费用类型、系统配置、待办监控与转办、审计日志
@@ -1129,7 +1129,7 @@ export function useSse(onMessage: (n: NoticeEvent) => void) {
 
   async function connect() {
     // EventSource 不能带请求头，先用访问令牌换一次性票据
-    const { ticket } = await api.notifications.sseTicket();
+    const { ticket } = await api.auth.sseTicket();
     es = new EventSource(`/api/notifications/stream?ticket=${ticket}`);
     es.addEventListener('notification', (e) => {
       failures = 0;
@@ -1137,7 +1137,7 @@ export function useSse(onMessage: (n: NoticeEvent) => void) {
     });
     es.onerror = () => {
       es?.close();
-      // 连续失败 3 次后改为每 15 秒轮询未读数
+      // 连续失败 3 次后改为每 15 秒补拉通知及未读数
       if (++failures >= 3) startPolling();
       else setTimeout(connect, 2000 * failures);
     };
@@ -1145,7 +1145,7 @@ export function useSse(onMessage: (n: NoticeEvent) => void) {
 
   function startPolling() {
     pollTimer = window.setInterval(async () => {
-      useNoticeStore().setUnread(await api.notifications.unreadCount());
+      await useNoticeStore().catchUp();
     }, 15_000);
   }
 
@@ -1512,7 +1512,7 @@ public class FileService {
 |---|---|
 | `PUR_ITEMS_REQUIRED` | 明细至少 1 条，每条字段完整 |
 | `PUR_QUOTES_INSUFFICIENT` | 非单一来源时，至少 2 家不同供应商的报价（供应商名去空白、不区分大小写比较） |
-| `PUR_QUOTE_EVIDENCE` | 线下报价需有报价单附件或报价明细说明；线上报价必须有购买链接和至少 1 个附件（截图或报价单） |
+| `PUR_QUOTE_EVIDENCE` | 线下需附件或报价说明；线上每家须有购买链接和至少 1 张 JPEG／PNG 截图 |
 | `PUR_QUOTE_DATE` | 每家报价都要填报价日期，且不晚于提交当天（上海时区） |
 | `PUR_SELECTED_INVALID` | 拟选报价必须属于本单 |
 | `PUR_NOT_LOWEST_REASON` | 拟选报价不是最低价时，必须填写理由（≥ 10 字）；金额相同视为最低价 |
@@ -1944,7 +1944,7 @@ sequenceDiagram
   S-->>C: event: notification<br/>data: {id,type,title,linkPath,unreadCount}
   S-->>C: 每 25 s 心跳注释行 ": ping"
   C->>C: 更新角标、ElNotification 弹出；若当前在详情页且 appId 相同则自动刷新
-  Note over C: 断线 → EventSource 自动重连(重新申请 ticket)；连续失败 3 次降级为 15 s 轮询 unread-count
+  Note over C: 断线 → EventSource 自动重连(重新申请 ticket)；连续失败 3 次降级为 15 s 轮询 changes
 ```
 
 推送在事务提交之后进行，事务回滚就不会推送：
@@ -1963,7 +1963,7 @@ public class NotificationPusher {
 }
 ```
 
-`EventSource` 不能设置请求头，所以先用访问令牌换一个一次性票据（60 秒有效，用一次即作废，绑定用户），再用票据建立连接，访问令牌不出现在 URL 中。Nginx 对 SSE 路径关闭缓冲（`proxy_buffering off`，`proxy_read_timeout 1h`）。实时推送只是提醒，数据以接口查询为准；推送丢失时，轮询和页面切回时的拉取会补齐。
+`EventSource` 不能设置请求头，所以先用访问令牌换一个一次性票据（60 秒有效，用一次即作废，绑定用户），再用票据建立连接，访问令牌不出现在 URL 中。Nginx 对 SSE 路径关闭缓冲（`proxy_buffering off`，`proxy_read_timeout 1h`）。推送及断线补拉按通知 ID 去重，工作台自动更新待办、最近申请及个人统计。
 
 微信小程序不支持 `EventSource`，改为页面 `onShow` 时立即拉取，前台期间每 15 秒请求一次 `/api/notifications/changes?since=上次最大ID`，`onHide` 时停止；有新通知时更新“消息”角标并显示顶部横幅，点击可查看关联申请，关闭或超时收起不标为已读。
 
@@ -2141,11 +2141,11 @@ Flyway 脚本：
 
 示例申请由 `DemoDataInitializer` 在 `demo` profile 首次启动时调用真实的保存、提交、审批接口生成（快照、待办、日志、通知与正式流程一致），让统计图表一开始就有数据：王工有已通过的差旅单（供报销关联）、审批中的采购单、已驳回的报销单各一张，周敏有一张审批中的请假单。
 
-代码用 git 管理（提交前把 `git log --stat` 导出到 `docs/git_log.txt`）：`main` 为可演示版本，`dev` 为集成分支，功能在 `feature/<模块>` 分支开发；提交信息采用 `feat(flow): ...`、`fix(expense): ...` 格式；里程碑打 tag。提交作业时附带 `.git` 目录。
+项目使用 Git 管理。提交包的 `版本记录/git_log.txt` 列出提交、作者、日期和改动统计。`版本记录/working_tree.txt` 列出打包时相对最新提交的文件变动。包内保留工作区源码，不附 `.git` 目录。
 
 ## Q17：关键场景如何测试和演示？
 
-后端测试放在 `backend/src/test/java/edu/zju/eas` 下，按 `security`、`flow`、`biz`、`template`、`notify` 等分包（目录见 2.1）。测试使用 JUnit 5 和 Spring Boot Test，数据库是真实的 PostgreSQL 16：默认由 Testcontainers 启动，没有 Docker 的机器可用环境变量 `EAS_TEST_PG_URL` / `EAS_TEST_PG_USER` / `EAS_TEST_PG_PASSWORD` 指定一个可建库的 PostgreSQL；两者都不可用时测试报错，不会被跳过。Flyway 迁移和演示数据与部署环境一致。条件更新、部分唯一索引、触发器这些行为只有在真实 PostgreSQL 上才测得准，所以不用 H2。`mvn test` 一条命令运行全部用例，结果整理到 `docs/test_report.md`。
+后端测试在 `backend/src/test/java/edu/zju/eas` 下。JUnit 5 和 Spring Boot Test 连接 PostgreSQL 16，检查条件更新、部分唯一索引和触发器。默认由 Testcontainers 启动数据库，也可以设置 `EAS_TEST_PG_URL`、`EAS_TEST_PG_USER` 和 `EAS_TEST_PG_PASSWORD` 连接可建库的测试账号。没有可用数据库时测试会报错。要运行真实图片识别用例，先装好 Tesseract、语言包和字体，再执行 `mvn test -Deas.ocr.live=true`。结果见 `docs/04-测试报告/README.md`。
 
 关键用例与演示账号（密码均为 `Demo@2026`）：
 
@@ -2206,11 +2206,11 @@ class WithdrawApproveRaceTest extends IntegrationTestBase {
 }
 ```
 
-`TestDatabase` 负责提供数据库服务器（Testcontainers 启动的 `postgres:16-alpine` 容器，整个测试进程共用一个；或环境变量指定的服务器），并新建随机命名的临时库：继承 `IntegrationTestBase` 的测试类共用一个库，`IntegrationTestBase` 在每个用例开始前清空并重放演示数据；`CoreWorkflowIntegrationTest`、`DemoDataTest`、`AdminTemplateStatsTest` 各用一个独立的库。`AdminTemplateStatsTest` 结束时立即删库；`DemoDataTest` 结束时关闭自己的 Spring 上下文，它的库和其余临时库在测试进程退出时删除。前端用 Vitest 测试金额转换函数（`yuanToCents` 的边界输入）。演示时可按上表顺序选取 T01、T05、T07、T10、T12、T13。旧版用章审批的录像与操作说明见 `docs/archive/demo_video.md`。
+`TestDatabase` 为测试创建临时库。继承 `IntegrationTestBase` 的测试在每个用例前重置业务数据。`CoreWorkflowIntegrationTest`、`DemoDataTest` 和 `AdminTemplateStatsTest` 各有独立的库。测试结束后清理临时库。前端和移动端另测表单校验、金额换算、票据回填与通知。四案例视频的时间表见 `docs/05-功能演示/README.md`。
 
 ## Q18：增强功能是如何实现的？
 
-增强功能不改变基础流程的权限和校验规则。可用[一张报销单](demo/ocr-delegation.md)演示以下两项：
+票据识别和审批委托可以用同一张报销单演示。操作见 `docs/03-使用手册/使用手册.pdf` 第 1、2 页。
 
 - 票据 OCR：识别前校验上传人、票据用途和关联申请的草稿状态，从私有存储读取附件。文本 PDF 优先提取文字；图片和扫描件交给本地 Tesseract。接口返回识别文字和候选字段，不写入报销单。申请人核对后才将票号填入对应附件，把日期和金额填入所属明细。保存和提交仍使用原有校验、按分汇总和重复票据检测。
 - 个人审批委托：先按模板和替代规则确定原审批人，再依据提交当日生效的委托替换为同部门受托人。路径预览和提交使用相同规则；提交时将实际审批人和委托说明写入快照，后续激活不再重新查找委托。自审、失效或同节点重复投票时保留原审批人，不能用一份签名替代多票。撤销只对以后提交的申请生效，管理员转办则是对指定待办进行改派。
