@@ -57,7 +57,7 @@ enterprise-approval-system
 
 `docs/` 按五类材料整理，四类书面文档统一提供单份 PDF，演示视频见[演示说明](docs/05-功能演示/演示说明.md)。提交包的 `版本记录` 文件夹包含 Git 日志，旧版资料留在仓库的 `docs/archive`，不随作业提交。
 
-后端包结构位于 `backend/src/main/java/edu/zju/eas`：`config`、`controller`、`dto`、`model`、`repository`、`response`、`service`（含 `flow` 流程引擎、`notify` 通知、`job` 定时任务）。数据库脚本位于 `backend/src/main/resources/db`。
+后端包结构位于 `backend/src/main/java/edu/zju/eas`：`config`、`controller`、`dto`、`job`（定时任务）、`model`、`repository`、`response`、`security`、`service`（含 `flow` 流程引擎、`notify` 通知）。数据库脚本位于 `backend/src/main/resources/db`。
 
 ## 本地开发
 
