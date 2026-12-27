@@ -196,6 +196,7 @@ async function check(){
   if(!edit.value||busy.value) return
   checking.value=true
   try{
+    // 有改动先顺手把草稿存了，不然服务端校验的是旧内容
     if(dirty.value&&!(await save())) return
     const res=await api.admin.templates.validate(props.id)
     setList(res??[],res?.length?'failed':'passed')
@@ -303,6 +304,7 @@ async function drop(){
   }
 }
 
+// 没保存就想关页或者跳路由，弹个框确认一下
 function leave():Promise<boolean>|boolean{
   if(!dirty.value) return true
   return confirmDialog({

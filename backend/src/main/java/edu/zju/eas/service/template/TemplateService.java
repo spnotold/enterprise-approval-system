@@ -52,6 +52,7 @@ public class TemplateService {
     public Detail current(Long id){
         var user=require(Perms.APP_CREATE);
         ProcessTemplate tpl=load(id);
+        // 停用的、没发布过的或者不在适用部门里的，统一当不存在处理，不暴露模板信息
         if(!Boolean.TRUE.equals(tpl.getEnabled())||tpl.getCurrentVersionId()==null||!allow(id,user.deptId()))
             throw BizException.notFound();
         ProcessTemplateVersion ver=raw(tpl.getCurrentVersionId());
@@ -135,6 +136,7 @@ public class TemplateService {
         var user=require(Perms.ADMIN_TEMPLATE);
         lock(id);
         ProcessTemplate tpl=load(id);
+        // 已经有草稿就直接复用，不重复建
         Long did=draftId(id);
         if(did!=null) return version(did);
         ProcessTemplateVersion src=tpl.getCurrentVersionId()==null?null:raw(tpl.getCurrentVersionId());
@@ -152,10 +154,11 @@ public class TemplateService {
         Long did=needDraft(id);
         VersionDetail old=version(did);
         ProcessTemplate tpl=load(id);
+        // 内置模板表单锁死了，只放行节点改动
         if(ProcessTemplate.BUILTIN.equals(tpl.getCategory())&&(!Objects.equals(tpl.getBizType(),req.formSchema().getBuiltin())
                 ||req.formSchema().getFields()==null||!req.formSchema().getFields().isEmpty()))
             throw BizException.rule("formSchema","TPL_FIELD_INVALID","内置模板表单固定，只能修改节点配置");
-        // 草稿允许先存未填完的配置
+        // 草稿随便暂存，真发布的时候再统一把问题全揪出来
         int rows=jdbc.update("UPDATE process_template_version SET form_schema=?::jsonb,node_config=?::jsonb WHERE id=? AND status='DRAFT'",
                 Jsons.write(req.formSchema()),Jsons.write(req.nodeConfig()),did);
         if(rows!=1) throw BizException.stateChanged();
@@ -197,7 +200,7 @@ public class TemplateService {
         ProcessTemplateVersion ver=raw(did);
         fail(checker.validate(tpl,ver,deptIds(id)));
         AdminDetail old=detail(id);
-        // 先归档旧发布版，再切新版本指针
+        // 先把旧的发布版归档掉，不然数据库那个单发布版唯一索引会直接报错
         jdbc.update("UPDATE process_template_version SET status='ARCHIVED' WHERE template_id=? AND status='PUBLISHED'",id);
         int rows=jdbc.update("UPDATE process_template_version SET status='PUBLISHED',change_note=?,published_by=?,published_at=now() WHERE id=? AND status='DRAFT'",
                 note.trim(),user.id(),did);

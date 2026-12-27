@@ -114,6 +114,7 @@ function move<T>(list:T[],i:number,dir:-1|1,sel:{value:number|null}){
   else if(sel.value===j) sel.value=i
 }
 
+// 拖拽调顺序后顺带把选中的下标跟着挪对，不然右侧属性面板会跳到别处
 function reorder<T>(list:T[],from:number,to:number,sel:{value:number|null}){
   if(from===to||from<0||to<0||from>=list.length||to>=list.length) return
   const [it]=list.splice(from,1)
@@ -173,6 +174,7 @@ function setField(f:FormField){
   if(fidx.value!=null) getFields()[fidx.value]=f
 }
 
+// 整张表只能有一个统计金额，勾了当前这个就把别的取消掉
 function onStat(){
   const cur=curField.value
   for(let i=0;i<fields.value.length;i++){
@@ -180,6 +182,7 @@ function onStat(){
   }
 }
 
+// 改字段 key 时把“不早于”和节点条件里的旧引用顺手换掉，省得等会校验报错
 function onRename(oldKey:string,newKey:string){
   let cnt=0
   const cur=curField.value
@@ -257,6 +260,7 @@ function findEl(p:string):HTMLElement|null{
 
 function flash(el:HTMLElement){
   el.classList.remove('tpl-locate-flash')
+  // 读一下 offsetWidth 强行触发重排，连点两次也能重新闪
   void el.offsetWidth
   el.classList.add('tpl-locate-flash')
   window.setTimeout(()=>el.classList.remove('tpl-locate-flash'),1600)

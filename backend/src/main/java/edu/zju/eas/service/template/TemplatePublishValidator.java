@@ -26,6 +26,7 @@ public class TemplatePublishValidator {
     private final FlowQueryMapper flow;
     private final AuthQueryMapper perms;
 
+    // 这些名字和主表字段或者 JS 原型冲突，干脆全禁掉省事
     private static final Set<String> RESERVED=Set.of(
             "amountcents","naturaldays","id","applicationid","applicantid","deptid","status","version",
             "templateid","templateversionid","createdat","submittedat","finishedat","__proto__","constructor","prototype");
@@ -88,6 +89,7 @@ public class TemplatePublishValidator {
             if(cur.getKey()==null||!cur.getKey().matches("[A-Za-z][A-Za-z0-9_]{0,49}"))
                 add(out,"TPL_FIELD_INVALID",pos+".key","字段标识须以字母开头，最长50位");
             else {
+                // 不区分大小写判重，免得后面 JSON 取值撞车
                 String low=cur.getKey().toLowerCase(Locale.ROOT);
                 if(!seen.add(low)||RESERVED.contains(low))
                     add(out,"TPL_FIELD_KEY_DUP",pos+".key","字段标识重复或使用保留字");
@@ -164,6 +166,7 @@ public class TemplatePublishValidator {
             if(node.getCondition()==null) must=true;
             else checkCond(node.getCondition(),map,builtin,pos+".condition",out);
         }
+        // 至少得留一个无条件节点，不然条件全不中就成空流程了
         if(!must) add(out,"TPL_ALL_SKIPPABLE","nodes","至少一个节点必须无条件执行");
         return List.copyOf(out);
     }
@@ -294,6 +297,7 @@ public class TemplatePublishValidator {
     }
 
     private boolean okUser(Long id){
+        // 管理员只管后台配置不参与审批，这里顺手把 admin 过滤掉
         SysUser user=id==null?null:users.selectById(id);
         return user!=null&&SysUser.ACTIVE.equals(user.getStatus())
                 &&!flow.isSysAdmin(id)&&perms.permissionCodes(id).contains(Perms.TASK_HANDLE);
@@ -369,6 +373,7 @@ public class TemplatePublishValidator {
 
     private static LocalDate day(String val){
         if(val==null) return null;
+        // 支持 TODAY+30 / TODAY-7 这种相对日期写法，偏移量最多 4 位防止填离谱的大数
         if(val.matches("TODAY([+-]\\d{1,4})?"))
             return LocalDate.now(Times.ZONE).plusDays(val.length()==5?0:Integer.parseInt(val.substring(5)));
         return LocalDate.parse(val);

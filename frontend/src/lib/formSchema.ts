@@ -9,6 +9,7 @@ export const PATTERN_PRESETS: Record<'MOBILE'|'EMAIL',{regex:RegExp;message:stri
 
 export const DEFAULT_MAX_LENGTH: Record<'TEXT'|'TEXTAREA',number>={TEXT:200,TEXTAREA:2000}
 
+// 放大 10^6 转成 BigInt 算，省得 JS 浮点数整出 0.1+0.2 那种幺蛾子
 const SCALE=6
 
 export function parseDecimal(s:string|null|undefined):bigint|null{
@@ -74,7 +75,7 @@ export function validateField(
           try{
             if(!new RegExp(rule.pattern).test(val)) return rule.patternMessage||`${field.label}格式不正确`
           }catch{
-            // 非法正则交给服务端校验
+            // 正则真写歪了编译不过就先放行，交给后端拦
           }
         }
       }
@@ -159,6 +160,7 @@ export function validateFormValues(
   return errs
 }
 
+// 模板升版本后，把新旧版同名同类型的字段尽量抄过来，别让人白填一遍
 export function carryOverValues(
   old:FormSchema|null,
   now:FormSchema,

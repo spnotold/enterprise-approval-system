@@ -51,6 +51,7 @@ const list=computed(()=>{
   return out
 })
 
+// 填空的规则直接删键，别留一堆空字段把 json 撑乱
 function setRule<K extends keyof FieldRules>(k:K,v:FieldRules[K]|null|undefined|''){
   const f=field.value
   if(v===null||v===undefined||v===''||(Array.isArray(v)&&v.length===0)){

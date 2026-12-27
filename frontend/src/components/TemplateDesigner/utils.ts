@@ -93,6 +93,7 @@ export function clone<T>(v:T):T{
   return JSON.parse(JSON.stringify(v)) as T
 }
 
+// 给对象挂个自增号当 v-for 的 key，毕竟字段 key 随时可能被改或者撞重
 const ids=new WeakMap<object,number>()
 let seq=0
 
@@ -271,6 +272,7 @@ export function approverRuleProblem(rule:ApproverRule|null|undefined,mode:NodeMo
     return rule.userId!=null?null:'请选择审批人'
   }
   if(rule.type==='APPLICANT_DEPT_HEAD'){
+    // 部门负责人天然只有一个人，会签或签配这个没法算，干脆直接拦掉
     return isMultiMode(mode)?'部门负责人规则仅支持单人审批，会签 / 或签请改用指定用户或角色':null
   }
   if(rule.type==='ROLE') return rule.roleCode?null:'请选择角色'
@@ -538,6 +540,7 @@ export function nodeProblems(node:NodeDef,vars:CondVar[]):ErrMap{
   const aerr=approverRuleProblem(node.approverRule,node.mode)
   if(aerr) pushErr(out,'approverRule',aerr)
   if(node.fallbackRule){
+    // 替代规则后端固定按单人算，不跟着会签/或签走
     const ferr=approverRuleProblem(node.fallbackRule,'SINGLE')
     if(ferr) pushErr(out,'fallbackRule',ferr)
   }

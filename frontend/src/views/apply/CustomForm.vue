@@ -88,6 +88,7 @@ const draft=useDraftForm<CustomModel>({
     return p
   },
   onSubmitError:(e)=>{
+    // 40906 说明草稿拿的是老版本模板，等这轮提交收尾后弹提示重拉新版
     if(e.code!==40906) return false
     window.setTimeout(()=>void sync(true),0)
     return true
@@ -120,6 +121,7 @@ async function load(){
   }
 }
 
+// 拉最新模板重新渲染，附件和字段值能留的都留着
 async function sync(submit:boolean){
   if(tid.value==null) return
   busy.value=true

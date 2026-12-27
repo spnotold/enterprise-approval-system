@@ -52,6 +52,7 @@ function onNum(f:FormField,v:number|null|undefined){
     return
   }
   const prec=f.rules?.precision
+  // 没设精度就最多留 4 位，顺便把尾巴上多余的 0 去掉
   set(f.key,prec===undefined?String(Number(v.toFixed(4))):v.toFixed(prec))
 }
 
@@ -94,6 +95,7 @@ function cnt(key:string):number{
   return Array.isArray(v)?v.length:metas(key).length
 }
 
+// 多行文本和附件比较占地方，单独撑满一整行，其他的两列排
 function wide(f:FormField):boolean{
   return f.type==='TEXTAREA'||f.type==='ATTACHMENT'
 }

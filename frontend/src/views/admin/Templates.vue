@@ -102,6 +102,7 @@ async function toggle(row:TemplateAdminItem):Promise<boolean>{
   }finally{
     tid.value=null
   }
+  // 开关状态听接口返回的，这里直接拦住组件自己切
   return false
 }
 

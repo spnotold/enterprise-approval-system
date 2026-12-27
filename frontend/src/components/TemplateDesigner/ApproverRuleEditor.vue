@@ -23,6 +23,7 @@ function setType(t:ApproverRuleType){
   else rule.value={type:t}
 }
 
+// 单人和会签/或签来回切的时候，userId 和 userIds 互相倒腾一下，别让已选的人丢了
 watch(multi,(m)=>{
   const r=rule.value
   if(r.type!=='SPECIFIED_USER') return

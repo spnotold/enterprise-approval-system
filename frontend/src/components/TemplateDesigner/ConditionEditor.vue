@@ -59,6 +59,7 @@ function onVar(r:ConditionRule){
   }
 }
 
+// 切换“属于”和其他运算符时，单值 value 和数组 values 跟着互转一下
 function onOp(r:ConditionRule){
   if(r.op==='IN'){
     if(!r.values) r.values=r.value?[r.value]:[]
