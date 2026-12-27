@@ -2,7 +2,7 @@
 
 浙江大学《BS 体系软件设计》课程项目，李宇航。员工可以在电脑或手机上申请采购、差旅和报销。管理员可以改表单、设审批顺序，也可以新建请假、用章等流程。
 
-[课程文档目录](docs/README.md) · [实验报告 PDF](docs/01-实验报告/实验报告.pdf) · [设计文档 Word](docs/02-设计文档/系统设计.docx) · [使用手册](docs/03-使用手册/README.md) · [测试报告](docs/04-测试报告/README.md) · [演示视频索引](docs/05-功能演示/README.md)
+[实验报告 PDF](docs/01-实验报告/实验报告.pdf) · [设计文档 PDF](docs/02-设计文档/系统设计.pdf) · [使用手册 PDF](docs/03-使用手册/使用手册.pdf) · [测试报告 PDF](docs/04-测试报告/测试报告.pdf) · [功能演示说明](docs/05-功能演示/演示说明.md)
 
 ## 快速验收
 
@@ -55,7 +55,7 @@ enterprise-approval-system
 └── docs                    # 实验报告、设计文档、使用手册、测试报告和功能演示
 ```
 
-[课程文档目录](docs/README.md)列出了五类材料。提交包的 `版本记录` 文件夹包含 Git 日志和未提交文件清单。旧版资料留在仓库的 `docs/archive`，不随作业提交。
+`docs/` 按五类材料整理，四类书面文档统一提供单份 PDF，演示视频见[演示说明](docs/05-功能演示/演示说明.md)。提交包的 `版本记录` 文件夹包含 Git 日志，旧版资料留在仓库的 `docs/archive`，不随作业提交。
 
 后端包结构位于 `backend/src/main/java/edu/zju/eas`：`config`、`controller`、`dto`、`model`、`repository`、`response`、`service`（含 `flow` 流程引擎、`notify` 通知、`job` 定时任务）。数据库脚本位于 `backend/src/main/resources/db`。
 
