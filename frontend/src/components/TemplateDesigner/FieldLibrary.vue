@@ -1,29 +1,28 @@
 <script setup lang="ts">
-// 字段库：点击追加一个字段到表单末尾，或拖拽到画布中
 import type { Component } from 'vue'
 import { Calendar, CircleCheck, Document, EditPen, Money, Odometer, Paperclip } from '@element-plus/icons-vue'
 import type { FieldType } from '@/lib/types'
 import { FIELD_TYPE_LABEL } from '@/lib/labels'
 import { FIELD_TYPES } from './utils'
 
-defineProps<{ disabled?: boolean }>()
-const emit = defineEmits<{ add: [type: FieldType] }>()
+defineProps<{disabled?:boolean}>()
+const emit=defineEmits<{add:[type:FieldType]}>()
 
-const ICONS: Record<FieldType, Component> = {
-  TEXT: EditPen,
-  TEXTAREA: Document,
-  NUMBER: Odometer,
-  AMOUNT: Money,
-  DATE: Calendar,
-  RADIO: CircleCheck,
-  ATTACHMENT: Paperclip,
+const ICONS:Record<FieldType,Component>={
+  TEXT:EditPen,
+  TEXTAREA:Document,
+  NUMBER:Odometer,
+  AMOUNT:Money,
+  DATE:Calendar,
+  RADIO:CircleCheck,
+  ATTACHMENT:Paperclip,
 }
 
-function onDragStart(e: DragEvent, type: FieldType) {
-  if (e.dataTransfer) {
-    e.dataTransfer.setData('application/x-eas-field-type', type)
-    e.dataTransfer.setData('text/plain', type)
-    e.dataTransfer.effectAllowed = 'copy'
+function drag(e:DragEvent,type:FieldType){
+  if(e.dataTransfer){
+    e.dataTransfer.setData('application/x-eas-field-type',type)
+    e.dataTransfer.setData('text/plain',type)
+    e.dataTransfer.effectAllowed='copy'
   }
 }
 </script>
@@ -40,7 +39,7 @@ function onDragStart(e: DragEvent, type: FieldType) {
         class="lib-item"
         :disabled="disabled"
         :draggable="!disabled"
-        @dragstart="onDragStart($event, t)"
+        @dragstart="drag($event, t)"
         @click="emit('add', t)"
       >
         <el-icon><component :is="ICONS[t]!" /></el-icon>

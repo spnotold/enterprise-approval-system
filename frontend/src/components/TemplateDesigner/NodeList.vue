@@ -1,66 +1,59 @@
 <script setup lang="ts">
-// 审批节点列表：按顺序依次审批；上移 / 下移、拖拽重排、添加、删除、选中编辑
 import { inject, ref } from 'vue'
 import { ArrowDown, ArrowUp, Delete, Plus, WarningFilled } from '@element-plus/icons-vue'
 import type { NodeDef } from '@/lib/types'
 import { NODE_MODE_LABEL } from '@/lib/labels'
 import { MAX_NODES, MIN_NODES, USER_NAMES_KEY, approverRuleText, conditionText, uidOf, type CondVar } from './utils'
 
-const props = withDefaults(
+const props=withDefaults(
   defineProps<{
-    nodes: NodeDef[]
-    selected: number | null
-    vars: CondVar[]
-    readonly?: boolean
-    issueCounts?: number[]
-    warnCounts?: number[]
+    nodes:NodeDef[]
+    selected:number|null
+    vars:CondVar[]
+    readonly?:boolean
+    issueCounts?:number[]
+    warnCounts?:number[]
   }>(),
-  { readonly: false, issueCounts: () => [], warnCounts: () => [] },
+  {readonly:false,issueCounts:()=>[],warnCounts:()=>[]},
 )
 
-const emit = defineEmits<{
-  select: [index: number]
-  move: [index: number, delta: -1 | 1]
-  remove: [index: number]
-  add: []
-  reorder: [from: number, to: number]
+const emit=defineEmits<{
+  select:[index:number]
+  move:[index:number,delta:-1|1]
+  remove:[index:number]
+  add:[]
+  reorder:[from:number,to:number]
 }>()
 
-const names = inject(USER_NAMES_KEY, undefined)
-const dropTargetIndex = ref<number | null>(null)
+const names=inject(USER_NAMES_KEY,undefined)
+const target=ref<number|null>(null)
 
-function onNodeDragStart(e: DragEvent, index: number) {
-  if (props.readonly || !e.dataTransfer) return
-  e.dataTransfer.setData('application/x-eas-node-index', String(index))
-  e.dataTransfer.setData('text/plain', String(index))
-  e.dataTransfer.effectAllowed = 'move'
+function dragStart(e:DragEvent,idx:number){
+  if(props.readonly||!e.dataTransfer) return
+  e.dataTransfer.setData('application/x-eas-node-index',String(idx))
+  e.dataTransfer.setData('text/plain',String(idx))
+  e.dataTransfer.effectAllowed='move'
 }
 
-function onNodeDragOver(e: DragEvent, index: number) {
-  if (props.readonly) return
+function dragOver(e:DragEvent,idx:number){
+  if(props.readonly) return
   e.preventDefault()
-  if (e.dataTransfer) {
-    e.dataTransfer.dropEffect = 'move'
-  }
-  dropTargetIndex.value = index
+  if(e.dataTransfer) e.dataTransfer.dropEffect='move'
+  target.value=idx
 }
 
-function onNodeDragLeave(_e: DragEvent, index: number) {
-  if (dropTargetIndex.value === index) {
-    dropTargetIndex.value = null
-  }
+function dragLeave(_e:DragEvent,idx:number){
+  if(target.value===idx) target.value=null
 }
 
-function onNodeDrop(e: DragEvent, index: number) {
-  if (props.readonly) return
+function drop(e:DragEvent,idx:number){
+  if(props.readonly) return
   e.preventDefault()
-  dropTargetIndex.value = null
-  const nodeIndex = e.dataTransfer?.getData('application/x-eas-node-index')
-  if (nodeIndex !== undefined && nodeIndex !== '') {
-    const from = Number(nodeIndex)
-    if (!Number.isNaN(from) && from !== index) {
-      emit('reorder', from, index)
-    }
+  target.value=null
+  const raw=e.dataTransfer?.getData('application/x-eas-node-index')
+  if(raw!==undefined&&raw!==''){
+    const from=Number(raw)
+    if(!Number.isNaN(from)&&from!==idx) emit('reorder',from,idx)
   }
 }
 </script>
@@ -81,7 +74,7 @@ function onNodeDrop(e: DragEvent, index: number) {
       :class="{
         'is-selected': selected === i,
         'has-issue': (issueCounts[i] ?? 0) > 0,
-        'is-drop-target': dropTargetIndex === i,
+        'is-drop-target': target === i,
       }"
       :data-path="`nodes[${i}]`"
       :draggable="!readonly"
@@ -90,10 +83,10 @@ function onNodeDrop(e: DragEvent, index: number) {
       @click="emit('select', i)"
       @keydown.enter.self="emit('select', i)"
       @keydown.space.self.prevent="emit('select', i)"
-      @dragstart="onNodeDragStart($event, i)"
-      @dragover.stop="onNodeDragOver($event, i)"
-      @dragleave.stop="onNodeDragLeave($event, i)"
-      @drop.stop="onNodeDrop($event, i)"
+      @dragstart="dragStart($event, i)"
+      @dragover.stop="dragOver($event, i)"
+      @dragleave.stop="dragLeave($event, i)"
+      @drop.stop="drop($event, i)"
     >
       <div class="seq">{{ i + 1 }}</div>
       <div class="body">

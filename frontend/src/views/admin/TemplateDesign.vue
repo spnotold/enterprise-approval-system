@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import '@/components/admin/admin.css'
-// 流程设计：编辑草稿版本（表单 + 节点），保存、校验、发布；无草稿时只读显示发布版本
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -22,329 +21,309 @@ import { confirmDialog } from '@/composables/useAction'
 import TemplateDesigner from '@/components/TemplateDesigner/index.vue'
 import { TPL_CODE_LABEL, clone, parseTarget } from '@/components/TemplateDesigner/utils'
 
-const props = defineProps<{ id: number }>()
-const router = useRouter()
+const props=defineProps<{id:number}>()
+const router=useRouter()
 
-const detail = ref<TemplateAdminDetail | null>(null)
-const loading = ref(false)
-const loadError = ref<string | null>(null)
-/** 草稿的可编辑副本 */
-const edit = ref<DraftVersionRequest | null>(null)
-/** 发布版本的只读副本（无草稿时显示） */
-const viewCopy = ref<DraftVersionRequest | null>(null)
-const snapshot = ref('')
+const detail=ref<TemplateAdminDetail|null>(null)
+const loading=ref(false)
+const err=ref<string|null>(null)
+const edit=ref<DraftVersionRequest|null>(null)
+const view=ref<DraftVersionRequest|null>(null)
+const snap=ref('')
 
-const saving = ref(false)
-const validating = ref(false)
-const publishing = ref(false)
-const discarding = ref(false)
-const creatingDraft = ref(false)
-const busy = computed(
-  () => saving.value || validating.value || publishing.value || discarding.value || creatingDraft.value,
-)
+const saving=ref(false)
+const checking=ref(false)
+const pushing=ref(false)
+const dropping=ref(false)
+const making=ref(false)
+const busy=computed(()=>saving.value||checking.value||pushing.value||dropping.value||making.value)
 
-const issues = ref<ValidationIssue[]>([])
-const issueState = ref<'none' | 'passed' | 'failed'>('none')
-const issuesSnapshot = ref('')
-const issuePanel = ref<HTMLElement | null>(null)
-const designer = ref<InstanceType<typeof TemplateDesigner> | null>(null)
+const list=ref<ValidationIssue[]>([])
+const state=ref<'none'|'passed'|'failed'>('none')
+const mark=ref('')
+const box=ref<HTMLElement|null>(null)
+const ui=ref<InstanceType<typeof TemplateDesigner>|null>(null)
 
-const dirty = computed(() => !!edit.value && JSON.stringify(edit.value) !== snapshot.value)
-const issuesStale = computed(
-  () => issueState.value !== 'none' && !!edit.value && JSON.stringify(edit.value) !== issuesSnapshot.value,
-)
+const dirty=computed(()=>!!edit.value&&JSON.stringify(edit.value)!==snap.value)
+const stale=computed(()=>state.value!=='none'&&!!edit.value&&JSON.stringify(edit.value)!==mark.value)
 
-const builtinType = computed<AppType | null>(() => {
-  const d = detail.value
-  if (!d) return null
-  const fs = (edit.value ?? viewCopy.value)?.formSchema
-  if (fs?.builtin) return fs.builtin
-  return d.category === 'BUILTIN' ? d.bizType : null
+const builtin=computed<AppType|null>(()=>{
+  const d=detail.value
+  if(!d) return null
+  const fs=(edit.value??view.value)?.formSchema
+  if(fs?.builtin) return fs.builtin
+  return d.category==='BUILTIN'?d.bizType:null
 })
 
-const versions = computed<TemplateVersionBrief[]>(() =>
-  [...(detail.value?.versions ?? [])].sort((a, b) => b.versionNo - a.versionNo),
-)
+const vers=computed<TemplateVersionBrief[]>(()=>[...(detail.value?.versions??[])].sort((a,b)=>b.versionNo-a.versionNo))
 
-const VERSION_STATUS: Record<TemplateVersionBrief['status'], { label: string; type: 'warning' | 'success' | 'info' }> = {
-  DRAFT: { label: '草稿', type: 'warning' },
-  PUBLISHED: { label: '当前发布', type: 'success' },
-  ARCHIVED: { label: '已归档', type: 'info' },
+const STATUS:Record<TemplateVersionBrief['status'],{label:string;type:'warning'|'success'|'info'}>={
+  DRAFT:{label:'草稿',type:'warning'},
+  PUBLISHED:{label:'当前发布',type:'success'},
+  ARCHIVED:{label:'已归档',type:'info'},
 }
 
-// ---------- 加载 ----------
-
-function toEditable(v: TemplateVersionDetail): DraftVersionRequest {
-  const formSchema = clone(v.formSchema ?? { fields: [] })
-  if (!Array.isArray(formSchema.fields)) formSchema.fields = []
-  const nodeConfig = clone(v.nodeConfig ?? { nodes: [] })
-  if (!Array.isArray(nodeConfig.nodes)) nodeConfig.nodes = []
-  return { formSchema, nodeConfig }
+function copy(v:TemplateVersionDetail):DraftVersionRequest{
+  const formSchema=clone(v.formSchema??{fields:[]})
+  if(!Array.isArray(formSchema.fields)) formSchema.fields=[]
+  const nodeConfig=clone(v.nodeConfig??{nodes:[]})
+  if(!Array.isArray(nodeConfig.nodes)) nodeConfig.nodes=[]
+  return {formSchema,nodeConfig}
 }
 
-function applyDetail(d: TemplateAdminDetail) {
-  detail.value = d
-  edit.value = d.draft ? toEditable(d.draft) : null
-  viewCopy.value = d.published ? toEditable(d.published) : null
-  snapshot.value = edit.value ? JSON.stringify(edit.value) : ''
-  clearIssues()
+function apply(d:TemplateAdminDetail){
+  detail.value=d
+  edit.value=d.draft?copy(d.draft):null
+  view.value=d.published?copy(d.published):null
+  snap.value=edit.value?JSON.stringify(edit.value):''
+  clear()
 }
 
-async function load() {
-  loading.value = true
-  loadError.value = null
-  try {
-    applyDetail(await api.admin.templates.get(props.id))
-  } catch (e) {
-    const err = toApiError(e)
-    detail.value = null
-    edit.value = null
-    viewCopy.value = null
-    snapshot.value = ''
-    loadError.value = err.code === 40401 ? '模板不存在或无权查看' : errorText(err, '加载失败')
-  } finally {
-    loading.value = false
+async function load(){
+  loading.value=true
+  err.value=null
+  try{
+    apply(await api.admin.templates.get(props.id))
+  }catch(e){
+    const res=toApiError(e)
+    detail.value=null
+    edit.value=null
+    view.value=null
+    snap.value=''
+    err.value=res.code===40401?'模板不存在或无权查看':errorText(res,'加载失败')
+  }finally{
+    loading.value=false
   }
 }
 
-watch(
-  () => props.id,
-  () => void load(),
-  { immediate: true },
-)
+watch(()=>props.id,()=>void load(),{immediate:true})
 
-// ---------- 校验问题 ----------
-
-function setIssues(list: ValidationIssue[], state: 'passed' | 'failed') {
-  issues.value = list
-  issueState.value = state
-  issuesSnapshot.value = edit.value ? JSON.stringify(edit.value) : ''
+function setList(items:ValidationIssue[],st:'passed'|'failed'){
+  list.value=items
+  state.value=st
+  mark.value=edit.value?JSON.stringify(edit.value):''
 }
 
-function clearIssues() {
-  issues.value = []
-  issueState.value = 'none'
-  issuesSnapshot.value = ''
+function clear(){
+  list.value=[]
+  state.value='none'
+  mark.value=''
 }
 
-function fromFieldErrors(errs: FieldError[]): ValidationIssue[] {
-  return errs.map((e) => ({ code: e.rule || 'TPL_INVALID', path: e.field || null, message: e.message }))
+function toIssues(errs:FieldError[]):ValidationIssue[]{
+  const out:ValidationIssue[]=[]
+  for(let i=0;i<errs.length;i++){
+    const e=errs[i]
+    out.push({code:e.rule||'TPL_INVALID',path:e.field||null,message:e.message})
+  }
+  return out
 }
 
-function scrollToIssues() {
-  window.setTimeout(() => issuePanel.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50)
+function jump(){
+  window.setTimeout(()=>box.value?.scrollIntoView({behavior:'smooth',block:'nearest'}),50)
 }
 
-function issueWhere(it: ValidationIssue): string {
-  const t = parseTarget(it.path)
-  const src = edit.value
-  switch (t.kind) {
-    case 'field': {
-      const f = src?.formSchema.fields[t.index]
-      return `表单字段 ${t.index + 1}${f ? `「${f.label || f.key}」` : ''}`
+function where(it:ValidationIssue):string{
+  const hit=parseTarget(it.path)
+  const src=edit.value
+  switch(hit.kind){
+    case 'field':{
+      const f=src?.formSchema.fields[hit.index]
+      return `表单字段 ${hit.index+1}${f?`「${f.label||f.key}」`:''}`
     }
-    case 'node': {
-      const n = src?.nodeConfig.nodes[t.index]
-      return `审批节点 ${t.index + 1}${n ? `「${n.name || n.nodeKey}」` : ''}`
+    case 'node':{
+      const n=src?.nodeConfig.nodes[hit.index]
+      return `审批节点 ${hit.index+1}${n?`「${n.name||n.nodeKey}」`:''}`
     }
     case 'fields':
       return '表单字段'
     case 'nodes':
       return '审批节点'
     default:
-      return it.code === 'TPL_BASIC' ? '模板基本信息' : '整体'
+      return it.code==='TPL_BASIC'?'模板基本信息':'整体'
   }
 }
 
-async function locateIssue(it: ValidationIssue) {
-  const ok = await designer.value?.locate(it.path)
-  if (ok) return
-  const basic = it.code === 'TPL_BASIC' || (!!it.path && /^(name|code|description|deptIds)/.test(it.path))
+async function locate(it:ValidationIssue){
+  const ok=await ui.value?.locate(it.path)
+  if(ok) return
+  const basic=it.code==='TPL_BASIC'||(!!it.path&&/^(name|code|description|deptIds)/.test(it.path))
   ElMessage.info(
     basic
-      ? '该问题涉及模板基本信息（名称、说明、适用部门），请在模板列表中点击“编辑”修改'
-      : '该问题针对整个模板，没有具体的定位位置',
+      ?'该问题涉及模板基本信息（名称、说明、适用部门），请在模板列表中点击“编辑”修改'
+      :'该问题针对整个模板，没有具体的定位位置',
   )
 }
 
-// ---------- 保存 ----------
-
-/** 保存草稿；失败时已提示，返回 false */
-async function persist(): Promise<boolean> {
-  if (!edit.value) return false
-  saving.value = true
-  const snap = JSON.stringify(edit.value)
-  try {
-    const v = await api.admin.templates.saveDraft(props.id, clone(edit.value))
-    if (detail.value) detail.value.draft = v
-    snapshot.value = snap
+async function save():Promise<boolean>{
+  if(!edit.value) return false
+  saving.value=true
+  const cur=JSON.stringify(edit.value)
+  try{
+    const ver=await api.admin.templates.saveDraft(props.id,clone(edit.value))
+    if(detail.value) detail.value.draft=ver
+    snap.value=cur
     return true
-  } catch (e) {
-    const err = toApiError(e)
-    if ((err.code === 42201 || err.code === 40000) && err.errors.length) {
-      setIssues(fromFieldErrors(err.errors), 'failed')
-      ElMessage.error(err.message || '草稿内容有误，请修正下列问题')
-      scrollToIssues()
-    } else if (err.isConflict) {
-      const reload = await confirmDialog({
-        title: '模板已在别处修改',
-        message: `${err.message || '草稿可能已被其他管理员发布或放弃'}。重新加载将获取最新内容，并丢弃本页未保存的修改。`,
-        confirmText: '重新加载',
-        cancelText: '暂不',
+  }catch(e){
+    const res=toApiError(e)
+    if((res.code===42201||res.code===40000)&&res.errors.length){
+      setList(toIssues(res.errors),'failed')
+      ElMessage.error(res.message||'草稿内容有误，请修正下列问题')
+      jump()
+    }else if(res.isConflict){
+      const ok=await confirmDialog({
+        title:'模板已在别处修改',
+        message:`${res.message||'草稿可能已被其他管理员发布或放弃'}。重新加载将获取最新内容，并丢弃本页未保存的修改。`,
+        confirmText:'重新加载',
+        cancelText:'暂不',
       })
-      if (reload) await load()
-    } else {
-      showError(err)
+      if(ok) await load()
+    }else{
+      showError(res)
     }
     return false
-  } finally {
-    saving.value = false
+  }finally{
+    saving.value=false
   }
 }
 
-async function saveDraft() {
-  if (busy.value) return
-  if (await persist()) ElMessage.success('草稿已保存')
+async function saveDraft(){
+  if(busy.value) return
+  if(await save()) ElMessage.success('草稿已保存')
 }
 
-async function runValidate() {
-  if (!edit.value || busy.value) return
-  validating.value = true
-  try {
-    if (dirty.value && !(await persist())) return
-    const list = await api.admin.templates.validate(props.id)
-    setIssues(list ?? [], list?.length ? 'failed' : 'passed')
-    if (list?.length) {
-      ElMessage.warning(`发现 ${list.length} 个问题，点击问题可定位到对应字段或节点`)
-      scrollToIssues()
-    } else {
+async function check(){
+  if(!edit.value||busy.value) return
+  checking.value=true
+  try{
+    if(dirty.value&&!(await save())) return
+    const res=await api.admin.templates.validate(props.id)
+    setList(res??[],res?.length?'failed':'passed')
+    if(res?.length){
+      ElMessage.warning(`发现 ${res.length} 个问题，点击问题可定位到对应字段或节点`)
+      jump()
+    }else{
       ElMessage.success('校验通过，可以发布')
     }
-  } catch (e) {
+  }catch(e){
     showError(e)
-  } finally {
-    validating.value = false
+  }finally{
+    checking.value=false
   }
 }
 
-// ---------- 发布 ----------
-
-const publishVisible = ref(false)
-const publishFormRef = ref<FormInstance>()
-const publishForm = reactive({ changeNote: '' })
-const publishRules: FormRules<typeof publishForm> = {
-  changeNote: [
+const show=ref(false)
+const pref=ref<FormInstance>()
+const pform=reactive({changeNote:''})
+const prules:FormRules<typeof pform>={
+  changeNote:[
     {
-      trigger: 'blur',
-      validator: (_rule, value: string, cb) => {
-        const len = [...(value ?? '').trim()].length
-        if (len < 2) cb(new Error('请填写变更说明（至少 2 个字）'))
-        else if (len > 500) cb(new Error('不能超过 500 字'))
+      trigger:'blur',
+      validator:(_r,v:string,cb)=>{
+        const n=[...(v??'').trim()].length
+        if(n<2) cb(new Error('请填写变更说明（至少 2 个字）'))
+        else if(n>500) cb(new Error('不能超过 500 字'))
         else cb()
       },
     },
   ],
 }
 
-function openPublish() {
-  if (busy.value) return
-  publishForm.changeNote = ''
-  publishVisible.value = true
-  publishFormRef.value?.clearValidate()
+function openPub(){
+  if(busy.value) return
+  pform.changeNote=''
+  show.value=true
+  pref.value?.clearValidate()
 }
 
-async function doPublish() {
-  const valid = await publishFormRef.value?.validate().catch(() => false)
-  if (!valid) return
-  publishing.value = true
-  try {
-    if (dirty.value && !(await persist())) {
-      publishVisible.value = false
+async function publish(){
+  const ok=await pref.value?.validate().catch(()=>false)
+  if(!ok) return
+  pushing.value=true
+  try{
+    if(dirty.value&&!(await save())){
+      show.value=false
       return
     }
-    const d = await api.admin.templates.publish(props.id, { changeNote: publishForm.changeNote.trim() })
-    publishVisible.value = false
-    ElMessage.success(`已发布 v${d.currentVersionNo ?? ''}，新申请将使用新版本`)
-    snapshot.value = edit.value ? JSON.stringify(edit.value) : ''
+    const res=await api.admin.templates.publish(props.id,{changeNote:pform.changeNote.trim()})
+    show.value=false
+    ElMessage.success(`已发布 v${res.currentVersionNo??''}，新申请将使用新版本`)
+    snap.value=edit.value?JSON.stringify(edit.value):''
     await load()
-  } catch (e) {
-    const err = toApiError(e)
-    if (err.code === 42201 && err.errors.length) {
-      publishVisible.value = false
-      setIssues(fromFieldErrors(err.errors), 'failed')
+  }catch(e){
+    const res=toApiError(e)
+    if(res.code===42201&&res.errors.length){
+      show.value=false
+      setList(toIssues(res.errors),'failed')
       ElMessage.error('发布前校验未通过，请修正下列问题后再发布')
-      scrollToIssues()
-    } else {
-      showError(err)
+      jump()
+    }else{
+      showError(res)
     }
-  } finally {
-    publishing.value = false
+  }finally{
+    pushing.value=false
   }
 }
 
-// ---------- 草稿 ----------
-
-async function createDraft() {
-  if (busy.value) return
-  creatingDraft.value = true
-  try {
+async function makeDraft(){
+  if(busy.value) return
+  making.value=true
+  try{
     await api.admin.templates.createDraft(props.id)
     ElMessage.success('已复制当前发布版本生成草稿')
     await load()
-  } catch (e) {
+  }catch(e){
     showError(e)
-  } finally {
-    creatingDraft.value = false
+  }finally{
+    making.value=false
   }
 }
 
-async function discard() {
-  if (busy.value || !detail.value) return
-  const ok = await confirmDialog({
-    title: '放弃草稿',
-    message: detail.value.published
-      ? '放弃后草稿中的全部修改将丢失，模板继续使用当前发布版本。确定放弃吗？'
-      : '该模板尚未发布过，放弃后草稿内容将全部丢失。确定放弃吗？',
-    danger: true,
-    confirmText: '放弃草稿',
+async function drop(){
+  if(busy.value||!detail.value) return
+  const ok=await confirmDialog({
+    title:'放弃草稿',
+    message:detail.value.published
+      ?'放弃后草稿中的全部修改将丢失，模板继续使用当前发布版本。确定放弃吗？'
+      :'该模板尚未发布过，放弃后草稿内容将全部丢失。确定放弃吗？',
+    danger:true,
+    confirmText:'放弃草稿',
   })
-  if (!ok) return
-  discarding.value = true
-  try {
+  if(!ok) return
+  dropping.value=true
+  try{
     await api.admin.templates.discardDraft(props.id)
-    snapshot.value = edit.value ? JSON.stringify(edit.value) : ''
+    snap.value=edit.value?JSON.stringify(edit.value):''
     ElMessage.success('草稿已放弃')
     await load()
-  } catch (e) {
+  }catch(e){
     showError(e)
-  } finally {
-    discarding.value = false
+  }finally{
+    dropping.value=false
   }
 }
 
-// ---------- 离开提示 ----------
-
-function confirmLeave(): Promise<boolean> | boolean {
-  if (!dirty.value) return true
+function leave():Promise<boolean>|boolean{
+  if(!dirty.value) return true
   return confirmDialog({
-    title: '提示',
-    message: '设计器中有未保存的修改，确定离开吗？',
-    confirmText: '离开',
-    cancelText: '留在此页',
+    title:'提示',
+    message:'设计器中有未保存的修改，确定离开吗？',
+    confirmText:'离开',
+    cancelText:'留在此页',
   })
 }
 
-onBeforeRouteLeave(() => confirmLeave())
-onBeforeRouteUpdate((to, from) => (to.params.id === from.params.id ? true : confirmLeave()))
+onBeforeRouteLeave(()=>leave())
+onBeforeRouteUpdate((to,from)=>(to.params.id===from.params.id?true:leave()))
 
-function onBeforeUnload(e: BeforeUnloadEvent) {
-  if (dirty.value) {
+function beforeUnload(e:BeforeUnloadEvent){
+  if(dirty.value){
     e.preventDefault()
-    e.returnValue = ''
+    e.returnValue=''
   }
 }
-onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
+onMounted(()=>window.addEventListener('beforeunload',beforeUnload))
+onBeforeUnmount(()=>window.removeEventListener('beforeunload',beforeUnload))
 </script>
 
 <template>
@@ -363,22 +342,22 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       <div v-if="detail" class="head-actions">
         <template v-if="edit">
           <span v-if="dirty" class="text-warning small">有未保存的修改</span>
-          <el-button type="danger" plain :icon="Delete" :loading="discarding" :disabled="busy" @click="discard">
+          <el-button type="danger" plain :icon="Delete" :loading="dropping" :disabled="busy" @click="drop">
             放弃草稿
           </el-button>
-          <el-button :icon="Check" :loading="saving && !validating && !publishing" :disabled="busy" @click="saveDraft">
+          <el-button :icon="Check" :loading="saving && !checking && !pushing" :disabled="busy" @click="saveDraft">
             保存草稿
           </el-button>
-          <el-button :icon="CircleCheck" :loading="validating" :disabled="busy" @click="runValidate">校验</el-button>
-          <el-button type="primary" :icon="Promotion" :disabled="busy" @click="openPublish">发布</el-button>
+          <el-button :icon="CircleCheck" :loading="checking" :disabled="busy" @click="check">校验</el-button>
+          <el-button type="primary" :icon="Promotion" :disabled="busy" @click="openPub">发布</el-button>
         </template>
         <el-button
           v-else
           type="primary"
           :icon="EditPen"
-          :loading="creatingDraft"
+          :loading="making"
           :disabled="busy"
-          @click="createDraft"
+          @click="makeDraft"
         >
           编辑（生成草稿）
         </el-button>
@@ -387,7 +366,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
     <el-skeleton v-if="loading && !detail" :rows="8" animated />
 
-    <el-result v-else-if="loadError" icon="error" :title="loadError">
+    <el-result v-else-if="err" icon="error" :title="err">
       <template #extra>
         <el-button @click="load">重试</el-button>
         <el-button @click="router.push('/admin/templates')">返回列表</el-button>
@@ -410,42 +389,42 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         正在编辑 v{{ detail.draft?.versionNo ?? '' }} 草稿。保存草稿不影响员工使用；发布后新申请使用新版本，原发布版本归档，已提交的申请仍按提交时的快照审批。
       </div>
 
-      <div v-if="issueState !== 'none'" ref="issuePanel">
+      <div v-if="state !== 'none'" ref="box">
         <el-alert
-          v-if="issueState === 'passed'"
+          v-if="state === 'passed'"
           type="success"
           show-icon
           :closable="true"
           title="校验通过，可以发布"
-          :description="issuesStale ? '设计已在校验后修改，发布时将重新校验。' : '所有发布前检查均已通过。'"
-          @close="clearIssues"
+          :description="stale ? '设计已在校验后修改，发布时将重新校验。' : '所有发布前检查均已通过。'"
+          @close="clear"
         />
         <el-card v-else class="issue-card">
           <template #header>
             <div class="issue-head">
-              <span class="text-danger">发现 {{ issues.length }} 个问题，点击可定位到对应字段或节点</span>
-              <span v-if="issuesStale" class="muted small">设计已在校验后修改，结果可能已过期，请重新校验</span>
+              <span class="text-danger">发现 {{ list.length }} 个问题，点击可定位到对应字段或节点</span>
+              <span v-if="stale" class="muted small">设计已在校验后修改，结果可能已过期，请重新校验</span>
               <span class="flex-1" />
-              <el-button link @click="clearIssues">关闭</el-button>
+              <el-button link @click="clear">关闭</el-button>
             </div>
           </template>
           <ul class="issue-list">
             <li
-              v-for="(it, k) in issues"
+              v-for="(it, k) in list"
               :key="k"
               class="issue-item"
               role="button"
               tabindex="0"
-              @click="locateIssue(it)"
-              @keydown.enter="locateIssue(it)"
-              @keydown.space.prevent="locateIssue(it)"
+              @click="locate(it)"
+              @keydown.enter="locate(it)"
+              @keydown.space.prevent="locate(it)"
             >
               <el-tooltip :content="TPL_CODE_LABEL[it.code] ?? it.code" placement="top">
                 <el-tag type="danger" size="small" effect="plain" class="code-tag">{{ it.code }}</el-tag>
               </el-tooltip>
               <span class="issue-msg">{{ it.message }}</span>
               <span class="muted small issue-where">
-                {{ issueWhere(it) }}<template v-if="it.path"> {{ it.path }}</template>
+                {{ where(it) }}<template v-if="it.path"> {{ it.path }}</template>
               </span>
             </li>
           </ul>
@@ -455,24 +434,24 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       <div v-loading="loading" class="designer-wrap">
         <TemplateDesigner
           v-if="edit"
-          ref="designer"
+          ref="ui"
           :key="`draft-${detail.draft?.id ?? 0}`"
           v-model:form-schema="edit.formSchema"
           v-model:node-config="edit.nodeConfig"
-          :builtin="builtinType"
-          :issues="issues"
+          :builtin="builtin"
+          :issues="list"
         />
         <TemplateDesigner
-          v-else-if="viewCopy"
-          ref="designer"
+          v-else-if="view"
+          ref="ui"
           :key="`published-${detail.published?.id ?? 0}`"
-          v-model:form-schema="viewCopy.formSchema"
-          v-model:node-config="viewCopy.nodeConfig"
+          v-model:form-schema="view.formSchema"
+          v-model:node-config="view.nodeConfig"
           readonly
-          :builtin="builtinType"
+          :builtin="builtin"
         />
         <el-empty v-else description="该模板还没有任何版本">
-          <el-button type="primary" :loading="creatingDraft" @click="createDraft">编辑（生成草稿）</el-button>
+          <el-button type="primary" :loading="making" @click="makeDraft">编辑（生成草稿）</el-button>
         </el-empty>
       </div>
 
@@ -481,14 +460,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           <span class="section-head">版本历史</span>
           <span class="muted small">每个模板同一时刻至多一个草稿；已发布、已归档版本不可修改</span>
         </template>
-        <el-table :data="versions" size="small" empty-text="暂无版本" class="eas-row-table">
+        <el-table :data="vers" size="small" empty-text="暂无版本" class="eas-row-table">
           <el-table-column label="版本" width="80">
             <template #default="{ row }">v{{ row.versionNo }}</template>
           </el-table-column>
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
-              <el-tag class="admin-status" size="small" :type="VERSION_STATUS[row.status as TemplateVersionBrief['status']]?.type ?? 'info'">
-                {{ VERSION_STATUS[row.status as TemplateVersionBrief['status']]?.label ?? row.status }}
+              <el-tag class="admin-status" size="small" :type="STATUS[row.status as TemplateVersionBrief['status']]?.type ?? 'info'">
+                {{ STATUS[row.status as TemplateVersionBrief['status']]?.label ?? row.status }}
               </el-tag>
             </template>
           </el-table-column>
@@ -509,7 +488,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
     </template>
 
     <el-dialog
-      v-model="publishVisible"
+      v-model="show"
       title="发布新版本"
       width="min(520px, 92vw)"
       :close-on-click-modal="false"
@@ -518,10 +497,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       <p class="muted small publish-note">
         发布后新申请使用新版本<template v-if="detail?.draft"> v{{ detail.draft.versionNo }}</template>，原发布版本归档；已提交的申请仍按提交时的快照审批。发布前会再次完整校验。
       </p>
-      <el-form ref="publishFormRef" :model="publishForm" :rules="publishRules" label-position="top" @submit.prevent>
+      <el-form ref="pref" :model="pform" :rules="prules" label-position="top" @submit.prevent>
         <el-form-item label="变更说明" prop="changeNote" required>
           <el-input
-            v-model="publishForm.changeNote"
+            v-model="pform.changeNote"
             type="textarea"
             :rows="4"
             maxlength="500"
@@ -531,8 +510,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="publishVisible = false">取消</el-button>
-        <el-button type="primary" :loading="publishing" @click="doPublish">发布</el-button>
+        <el-button @click="show = false">取消</el-button>
+        <el-button type="primary" :loading="pushing" @click="publish">发布</el-button>
       </template>
     </el-dialog>
   </div>

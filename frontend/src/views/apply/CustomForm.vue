@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// 自定义申请：按模板当前发布版本的 form_schema 渲染（FormRenderer）。
-// 草稿按旧版本填写时提交返回 40906：重新获取模板、按新版本重新渲染（同 key 同类型字段保留值），用户确认后带新版本保存再提交。
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { api } from '@/lib/api'
@@ -13,186 +11,185 @@ import { errorText } from '@/lib/errors'
 import FormShell from './FormShell.vue'
 import FormRenderer from '@/components/FormRenderer.vue'
 
-const props = defineProps<{ templateId?: number; id?: number }>()
+const props=defineProps<{templateId?:number;id?:number}>()
 
 interface CustomModel {
-  title: string | null
-  formValues: Record<string, unknown>
-  /** ATTACHMENT 字段的附件元数据（界面显示用，不提交） */
-  attachments: Record<string, AttachmentMeta[]>
-  /** 表单渲染所用的模板版本 */
-  templateVersionId: number | null
+  title:string|null
+  formValues:Record<string,unknown>
+  attachments:Record<string,AttachmentMeta[]>
+  templateVersionId:number|null
 }
 
-const schema = shallowRef<FormSchema | null>(null)
-const templateName = ref('自定义申请')
-const templateDescription = ref<string | null>(null)
-const templateId = ref<number | null>(props.templateId ?? null)
-const versionNo = ref<number | null>(null)
-const outdated = ref(false)
-const templateError = ref<string | null>(null)
-const refreshing = ref(false)
+const schema=shallowRef<FormSchema|null>(null)
+const title=ref('自定义申请')
+const desc=ref<string|null>(null)
+const tid=ref<number|null>(props.templateId??null)
+const ver=ref<number|null>(null)
+const stale=ref(false)
+const err=ref<string|null>(null)
+const busy=ref(false)
 
-const len = (s: string | null | undefined) => [...(s ?? '').trim()].length
+const len=(s:string|null|undefined)=>[...(s??'').trim()].length
 
-function emptyModel(): CustomModel {
-  return { title: null, formValues: {}, attachments: {}, templateVersionId: null }
+function init():CustomModel{
+  return {title:null,formValues:{},attachments:{},templateVersionId:null}
 }
 
-function toBody(m: CustomModel): Omit<CustomSaveRequest, 'version'> {
+function pack(m:CustomModel):Omit<CustomSaveRequest,'version'>{
   return {
-    templateId: templateId.value ?? undefined,
-    templateVersionId: m.templateVersionId,
-    title: trimOrNull(m.title),
-    formValues: m.formValues,
+    templateId:tid.value??undefined,
+    templateVersionId:m.templateVersionId,
+    title:trimOrNull(m.title),
+    formValues:m.formValues,
   }
 }
 
-function validate(m: CustomModel, full: boolean): Record<string, string> {
-  const e: Record<string, string> = {}
-  if (len(m.title) > 100) e.title = '标题不能超过 100 字'
-  if (full && !len(m.title)) e.title = '请填写标题'
-  if (schema.value) Object.assign(e, validateFormValues(schema.value, m.formValues, { full }))
-  return e
+function check(m:CustomModel,full:boolean):Record<string,string>{
+  const res:Record<string,string>={}
+  if(len(m.title)>100) res.title='标题不能超过 100 字'
+  if(full&&!len(m.title)) res.title='请填写标题'
+  if(schema.value) Object.assign(res,validateFormValues(schema.value,m.formValues,{full}))
+  return res
 }
 
-const LABELS = computed<Record<string, string>>(() => {
-  const map: Record<string, string> = { title: '标题', formValues: '表单' }
-  for (const f of schema.value?.fields ?? []) map[f.key] = f.label
+const LABELS=computed<Record<string,string>>(()=>{
+  const map:Record<string,string>={title:'标题',formValues:'表单'}
+  const list=schema.value?.fields??[]
+  for(let i=0;i<list.length;i++) map[list[i].key]=list[i].label
   return map
 })
 
-const draft = useDraftForm<CustomModel>({
-  typePath: 'custom',
-  initialId: props.id ?? null,
-  idInQuery: props.id == null,
-  emptyModel,
-  fromDetail: (d) => {
-    const c = d.custom
-    if (!c) return emptyModel()
-    schema.value = c.formSchema
-    templateId.value = c.templateId
-    versionNo.value = c.versionNo
-    outdated.value = c.outdated
-    templateName.value = d.templateName
+const draft=useDraftForm<CustomModel>({
+  typePath:'custom',
+  initialId:props.id??null,
+  idInQuery:props.id==null,
+  emptyModel:init,
+  fromDetail:(d)=>{
+    const cur=d.custom
+    if(!cur) return init()
+    schema.value=cur.formSchema
+    tid.value=cur.templateId
+    ver.value=cur.versionNo
+    stale.value=cur.outdated
+    title.value=d.templateName
     return {
-      title: d.title,
-      formValues: { ...c.formValues },
-      attachments: { ...(c.attachments ?? {}) },
-      templateVersionId: c.templateVersionId,
+      title:d.title,
+      formValues:{...cur.formValues},
+      attachments:{...(cur.attachments??{})},
+      templateVersionId:cur.templateVersionId,
     }
   },
-  toBody,
-  validateLight: (m) => validate(m, false),
-  validateFull: (m) => validate(m, true),
-  mapErrorPath: (p) => (schema.value?.fields.some((f) => f.key === p) ? `formValues.${p}` : p),
-  onSubmitError: (err) => {
-    if (err.code !== 40906) return false
-    // 等当前提交动作结束后再处理，避免与进行中的提交冲突
-    window.setTimeout(() => void rerenderWithLatest(true), 0)
+  toBody:pack,
+  validateLight:(m)=>check(m,false),
+  validateFull:(m)=>check(m,true),
+  mapErrorPath:(p)=>{
+    const list=schema.value?.fields??[]
+    for(let i=0;i<list.length;i++) if(list[i].key===p) return `formValues.${p}`
+    return p
+  },
+  onSubmitError:(e)=>{
+    if(e.code!==40906) return false
+    window.setTimeout(()=>void sync(true),0)
     return true
   },
 })
 
-const { model, fe } = draft
-const uploading = provideUploadTracker()
+const {model,fe}=draft
+const uploading=provideUploadTracker()
 
-/** 新建：取模板当前发布版本 */
-async function loadTemplateForNew() {
-  if (templateId.value == null) {
-    templateError.value = '缺少模板参数'
+async function load(){
+  if(tid.value==null){
+    err.value='缺少模板参数'
     return
   }
-  try {
-    const t = await api.templates.current(templateId.value)
-    schema.value = t.formSchema
-    templateName.value = t.name
-    templateDescription.value = t.description
-    versionNo.value = t.versionNo
-    const values: Record<string, unknown> = {}
-    for (const f of t.formSchema.fields) values[f.key] = defaultValue(f)
-    model.value = { title: null, formValues: values, attachments: {}, templateVersionId: t.versionId }
+  try{
+    const tpl=await api.templates.current(tid.value)
+    schema.value=tpl.formSchema
+    title.value=tpl.name
+    desc.value=tpl.description
+    ver.value=tpl.versionNo
+    const vals:Record<string,unknown>={}
+    for(let i=0;i<tpl.formSchema.fields.length;i++){
+      const cur=tpl.formSchema.fields[i]
+      vals[cur.key]=defaultValue(cur)
+    }
+    model.value={title:null,formValues:vals,attachments:{},templateVersionId:tpl.versionId}
     draft.markClean()
-  } catch (e) {
-    templateError.value = errorText(e, '模板不存在或已停用')
+  }catch(e){
+    err.value=errorText(e,'模板不存在或已停用')
   }
 }
 
-/**
- * 模板已更新：按最新发布版本重新渲染，同 key 且同类型的字段保留值。
- * fromSubmit 为 true 时（提交返回 40906），用户确认后直接保存并提交。
- */
-async function rerenderWithLatest(fromSubmit: boolean) {
-  if (templateId.value == null) return
-  refreshing.value = true
-  let dropped: string[] = []
-  let newVersionNo: number | null = null
-  try {
-    const t = await api.templates.current(templateId.value)
-    const carried = carryOverValues(schema.value, t.formSchema, model.value.formValues)
-    dropped = carried.dropped
-    const keptAttachments: Record<string, AttachmentMeta[]> = {}
-    for (const f of t.formSchema.fields) {
-      if (f.type === 'ATTACHMENT' && Array.isArray(carried.values[f.key]) && model.value.attachments[f.key]) {
-        keptAttachments[f.key] = model.value.attachments[f.key]
+async function sync(submit:boolean){
+  if(tid.value==null) return
+  busy.value=true
+  let drop:string[]=[]
+  let next:number|null=null
+  try{
+    const tpl=await api.templates.current(tid.value)
+    const res=carryOverValues(schema.value,tpl.formSchema,model.value.formValues)
+    drop=res.dropped
+    const files:Record<string,AttachmentMeta[]>={}
+    for(let i=0;i<tpl.formSchema.fields.length;i++){
+      const cur=tpl.formSchema.fields[i]
+      if(cur.type==='ATTACHMENT'&&Array.isArray(res.values[cur.key])&&model.value.attachments[cur.key]){
+        files[cur.key]=model.value.attachments[cur.key]
       }
     }
-    schema.value = t.formSchema
-    versionNo.value = t.versionNo
-    templateName.value = t.name
-    templateDescription.value = t.description
-    outdated.value = false
-    model.value = { ...model.value, formValues: carried.values, attachments: keptAttachments, templateVersionId: t.versionId }
-    newVersionNo = t.versionNo
-  } catch (e) {
-    await ElMessageBox.alert(errorText(e, '模板不存在或已停用'), '无法获取最新模板', { type: 'error' }).catch(() => undefined)
+    schema.value=tpl.formSchema
+    ver.value=tpl.versionNo
+    title.value=tpl.name
+    desc.value=tpl.description
+    stale.value=false
+    model.value={...model.value,formValues:res.values,attachments:files,templateVersionId:tpl.versionId}
+    next=tpl.versionNo
+  }catch(e){
+    await ElMessageBox.alert(errorText(e,'模板不存在或已停用'),'无法获取最新模板',{type:'error'}).catch(()=>undefined)
     return
-  } finally {
-    refreshing.value = false
+  }finally{
+    busy.value=false
   }
   fe.clear()
-  const droppedText = dropped.length ? `以下字段类型或标识已变化，需要重新填写：${dropped.join('、')}。` : ''
-  try {
+  const tip=drop.length?`以下字段类型或标识已变化，需要重新填写：${drop.join('、')}。`:''
+  try{
     await ElMessageBox.confirm(
-      `模板已更新为 v${newVersionNo}，表单已按新版本重新渲染，同名同类型字段的值已保留。${droppedText}请确认内容无误。`,
+      `模板已更新为 v${next}，表单已按新版本重新渲染，同名同类型字段的值已保留。${tip}请确认内容无误。`,
       '模板已更新',
       {
-        type: 'warning',
-        confirmButtonText: fromSubmit ? '确认并提交' : '确认',
-        cancelButtonText: '先检查一下',
+        type:'warning',
+        confirmButtonText:submit?'确认并提交':'确认',
+        cancelButtonText:'先检查一下',
       },
     )
-  } catch {
+  }catch{
     return
   }
-  // 带新的 templateVersionId 保存（模型已变化，提交时会先保存）
-  if (fromSubmit) await draft.submit()
+  if(submit) await draft.submit()
   else await draft.saveDraft()
 }
 
-// 从 ?id= 草稿回到新建时重新取模板
 watch(
-  () => draft.id.value,
-  (v, old) => {
-    if (v == null && old != null) void loadTemplateForNew()
+  ()=>draft.id.value,
+  (now,old)=>{
+    if(now==null&&old!=null) void load()
   },
 )
 
-onMounted(async () => {
-  if (draft.id.value != null) await draft.load()
-  else await loadTemplateForNew()
+onMounted(async()=>{
+  if(draft.id.value!=null) await draft.load()
+  else await load()
 })
 
-const loadError = computed(() => draft.loadError.value ?? templateError.value)
+const fail=computed(()=>draft.loadError.value??err.value)
 </script>
 
 <template>
   <FormShell
-    :title="templateName"
-    :description="templateDescription"
+    :title="title"
+    :description="desc"
     :app-no="draft.appNo.value"
-    :loading="draft.loading.value || (!schema && !loadError)"
-    :load-error="loadError"
+    :loading="draft.loading.value || (!schema && !fail)"
+    :load-error="fail"
     :dirty="draft.dirty.value"
     :saving="draft.saving.value"
     :submitting="draft.submitting.value"
@@ -206,12 +203,12 @@ const loadError = computed(() => draft.loadError.value ?? templateError.value)
     @delete="draft.removeDraft"
   >
     <template #header-extra>
-      <span v-if="versionNo" class="version">模板版本 v{{ versionNo }}</span>
+      <span v-if="ver" class="version">模板版本 v{{ ver }}</span>
     </template>
-    <el-alert v-if="outdated" type="warning" :closable="false" show-icon title="该草稿按旧版本模板填写，模板已更新">
+    <el-alert v-if="stale" type="warning" :closable="false" show-icon title="该草稿按旧版本模板填写，模板已更新">
       <div class="outdated">
         提交前需要按最新版本重新渲染表单（同名同类型字段的值会保留）。
-        <el-button size="small" type="warning" :loading="refreshing" @click="rerenderWithLatest(false)">按最新版本重新填写</el-button>
+        <el-button size="small" type="warning" :loading="busy" @click="sync(false)">按最新版本重新填写</el-button>
       </div>
     </el-alert>
     <section v-if="schema" class="sheet-section">

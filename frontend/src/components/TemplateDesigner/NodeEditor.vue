@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// 节点属性：名称、审批方式、审批人规则、替代规则、超时时限、生效条件
 import { computed } from 'vue'
 import type { NodeDef, NodeMode } from '@/lib/types'
 import { NODE_MODE_LABEL } from '@/lib/labels'
@@ -7,42 +6,47 @@ import ApproverRuleEditor from './ApproverRuleEditor.vue'
 import ConditionEditor from './ConditionEditor.vue'
 import { errAt, mergeErr, nodeProblems, subErr, type CondVar, type ErrMap } from './utils'
 
-const node = defineModel<NodeDef>('node', { required: true })
+const node=defineModel<NodeDef>('node',{required:true})
 
-const props = withDefaults(
+const props=withDefaults(
   defineProps<{
-    index: number
-    vars: CondVar[]
-    readonly?: boolean
-    /** 服务端校验问题，键为相对本节点的路径 */
-    issues?: ErrMap
+    index:number
+    vars:CondVar[]
+    readonly?:boolean
+    issues?:ErrMap
   }>(),
-  { readonly: false, issues: () => ({}) },
+  {readonly:false,issues:()=>({})},
 )
 
-const MODES = Object.keys(NODE_MODE_LABEL) as NodeMode[]
+const MODES=Object.keys(NODE_MODE_LABEL) as NodeMode[]
 
-const errors = computed(() => mergeErr(props.issues, nodeProblems(node.value, props.vars)))
-const e = (sub: string) => errAt(errors.value, sub)
-const p = (sub: string) => `nodes[${props.index}].${sub}`
-const condErrors = computed(() => subErr(errors.value, 'condition'))
+const errs=computed(()=>mergeErr(props.issues,nodeProblems(node.value,props.vars)))
+const e=(sub:string)=>errAt(errs.value,sub)
+const p=(sub:string)=>`nodes[${props.index}].${sub}`
+const cerrs=computed(()=>subErr(errs.value,'condition'))
 
-const serverList = computed(() =>
-  Object.entries(props.issues).flatMap(([path, list]) => list.map((message) => ({ path, message }))),
-)
-
-const mode = computed<NodeMode>({
-  get: () => node.value.mode ?? 'SINGLE',
-  set: (v) => (node.value.mode = v),
+const list=computed(()=>{
+  const out:{path:string;message:string}[]=[]
+  const entries=Object.entries(props.issues)
+  for(let i=0;i<entries.length;i++){
+    const [path,arr]=entries[i]
+    for(let j=0;j<arr.length;j++) out.push({path,message:arr[j]})
+  }
+  return out
 })
 
-function toggleFallback(on: boolean | string | number) {
-  node.value.fallbackRule = on ? { type: 'ROLE', roleCode: 'ENTERPRISE_HEAD' } : undefined
+const mode=computed<NodeMode>({
+  get:()=>node.value.mode??'SINGLE',
+  set:(v)=>(node.value.mode=v),
+})
+
+function toggle(on:boolean|string|number){
+  node.value.fallbackRule=on?{type:'ROLE',roleCode:'ENTERPRISE_HEAD'}:undefined
 }
 
-const timeout = computed<number | undefined>({
-  get: () => node.value.timeoutHours ?? undefined,
-  set: (v) => (node.value.timeoutHours = v == null ? undefined : v),
+const hours=computed<number|undefined>({
+  get:()=>node.value.timeoutHours??undefined,
+  set:(v)=>(node.value.timeoutHours=v==null?undefined:v),
 })
 </script>
 
@@ -53,10 +57,10 @@ const timeout = computed<number | undefined>({
       <span class="muted small">第 {{ index + 1 }} 个节点 标识 {{ node.nodeKey }}</span>
     </div>
 
-    <el-alert v-if="serverList.length" type="error" :closable="false" class="issue-alert">
-      <template #title>本节点有 {{ serverList.length }} 个校验问题</template>
+    <el-alert v-if="list.length" type="error" :closable="false" class="issue-alert">
+      <template #title>本节点有 {{ list.length }} 个校验问题</template>
       <ul class="issue-ul">
-        <li v-for="(it, k) in serverList" :key="k">
+        <li v-for="(it, k) in list" :key="k">
           {{ it.message }}<span v-if="it.path" class="muted small">（{{ it.path }}）</span>
         </li>
       </ul>
@@ -81,7 +85,7 @@ const timeout = computed<number | undefined>({
 
     <el-form-item label="替代规则" :error="e('fallbackRule')" :data-path="p('fallbackRule')">
       <div class="fallback">
-        <el-switch :model-value="!!node.fallbackRule" active-text="设置替代规则" @update:model-value="toggleFallback" />
+        <el-switch :model-value="!!node.fallbackRule" active-text="设置替代规则" @update:model-value="toggle" />
         <div class="muted small hint">
           解析结果是申请人本人时使用替代规则（只取一人）；未设置时由企业负责人审批，仍是本人则使用系统兜底审批人。
         </div>
@@ -96,7 +100,7 @@ const timeout = computed<number | undefined>({
 
     <el-form-item label="超时时限（小时）" :error="e('timeoutHours')" :data-path="p('timeoutHours')">
       <el-input-number
-        v-model="timeout"
+        v-model="hours"
         :min="1"
         :max="8760"
         :step="1"
@@ -108,7 +112,7 @@ const timeout = computed<number | undefined>({
     </el-form-item>
 
     <el-form-item label="生效条件" :data-path="p('condition')">
-      <ConditionEditor v-model:condition="node.condition" :vars="vars" :readonly="readonly" :errors="condErrors" />
+      <ConditionEditor v-model:condition="node.condition" :vars="vars" :readonly="readonly" :errors="cerrs" />
     </el-form-item>
   </el-form>
 </template>

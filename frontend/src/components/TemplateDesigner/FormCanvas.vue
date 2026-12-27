@@ -1,104 +1,95 @@
 <script setup lang="ts">
-// 表单画布：字段列表（静态预览），选中、上移 / 下移、拖拽重排、删除
 import { ref } from 'vue'
 import { ArrowDown, ArrowUp, Calendar, Delete, Upload, WarningFilled } from '@element-plus/icons-vue'
 import type { FieldType, FormField } from '@/lib/types'
 import { FIELD_TYPE_LABEL } from '@/lib/labels'
 import { uidOf } from './utils'
 
-const props = withDefaults(
+const props=withDefaults(
   defineProps<{
-    fields: FormField[]
-    selected: number | null
-    readonly?: boolean
-    /** 每个字段的服务端校验问题数 */
-    issueCounts?: number[]
-    /** 每个字段的本地待完善项数 */
-    warnCounts?: number[]
-    emptyText?: string
+    fields:FormField[]
+    selected:number|null
+    readonly?:boolean
+    issueCounts?:number[]
+    warnCounts?:number[]
+    emptyText?:string
   }>(),
-  { readonly: false, issueCounts: () => [], warnCounts: () => [], emptyText: '暂无字段，点击左侧字段库添加' },
+  {readonly:false,issueCounts:()=>[],warnCounts:()=>[],emptyText:'暂无字段，点击左侧字段库添加'},
 )
 
-const emit = defineEmits<{
-  select: [index: number]
-  move: [index: number, delta: -1 | 1]
-  remove: [index: number]
-  reorder: [from: number, to: number]
-  dropType: [type: FieldType, targetIndex?: number]
+const emit=defineEmits<{
+  select:[index:number]
+  move:[index:number,delta:-1|1]
+  remove:[index:number]
+  reorder:[from:number,to:number]
+  dropType:[type:FieldType,targetIndex?:number]
 }>()
 
-const dropTargetIndex = ref<number | null>(null)
-const isCanvasOver = ref(false)
+const target=ref<number|null>(null)
+const over=ref(false)
 
-function onCardDragStart(e: DragEvent, index: number) {
-  if (props.readonly || !e.dataTransfer) return
-  e.dataTransfer.setData('application/x-eas-field-index', String(index))
-  e.dataTransfer.setData('text/plain', String(index))
-  e.dataTransfer.effectAllowed = 'move'
+function dragStart(e:DragEvent,idx:number){
+  if(props.readonly||!e.dataTransfer) return
+  e.dataTransfer.setData('application/x-eas-field-index',String(idx))
+  e.dataTransfer.setData('text/plain',String(idx))
+  e.dataTransfer.effectAllowed='move'
 }
 
-function onCardDragOver(e: DragEvent, index: number) {
-  if (props.readonly) return
+function dragOver(e:DragEvent,idx:number){
+  if(props.readonly) return
   e.preventDefault()
-  if (e.dataTransfer) {
-    e.dataTransfer.dropEffect = e.dataTransfer.types.includes('application/x-eas-field-type') ? 'copy' : 'move'
+  if(e.dataTransfer){
+    e.dataTransfer.dropEffect=e.dataTransfer.types.includes('application/x-eas-field-type')?'copy':'move'
   }
-  dropTargetIndex.value = index
+  target.value=idx
 }
 
-function onCardDragLeave(_e: DragEvent, index: number) {
-  if (dropTargetIndex.value === index) {
-    dropTargetIndex.value = null
-  }
+function dragLeave(_e:DragEvent,idx:number){
+  if(target.value===idx) target.value=null
 }
 
-function onCardDrop(e: DragEvent, index: number) {
-  if (props.readonly) return
+function drop(e:DragEvent,idx:number){
+  if(props.readonly) return
   e.preventDefault()
-  dropTargetIndex.value = null
-  isCanvasOver.value = false
-  const fieldType = e.dataTransfer?.getData('application/x-eas-field-type') as FieldType | undefined
-  const fieldIndex = e.dataTransfer?.getData('application/x-eas-field-index')
-  if (fieldType) {
-    emit('dropType', fieldType, index)
-  } else if (fieldIndex !== undefined && fieldIndex !== '') {
-    const from = Number(fieldIndex)
-    if (!Number.isNaN(from) && from !== index) {
-      emit('reorder', from, index)
-    }
+  target.value=null
+  over.value=false
+  const type=e.dataTransfer?.getData('application/x-eas-field-type') as FieldType|undefined
+  const raw=e.dataTransfer?.getData('application/x-eas-field-index')
+  if(type){
+    emit('dropType',type,idx)
+  }else if(raw!==undefined&&raw!==''){
+    const from=Number(raw)
+    if(!Number.isNaN(from)&&from!==idx) emit('reorder',from,idx)
   }
 }
 
-function onCanvasDragOver(e: DragEvent) {
-  if (props.readonly) return
+function boxOver(e:DragEvent){
+  if(props.readonly) return
   e.preventDefault()
-  isCanvasOver.value = true
+  over.value=true
 }
 
-function onCanvasDragLeave(_e: DragEvent) {
-  isCanvasOver.value = false
+function boxLeave(){
+  over.value=false
 }
 
-function onCanvasDrop(e: DragEvent) {
-  if (props.readonly) return
+function boxDrop(e:DragEvent){
+  if(props.readonly) return
   e.preventDefault()
-  isCanvasOver.value = false
-  dropTargetIndex.value = null
-  const fieldType = e.dataTransfer?.getData('application/x-eas-field-type') as FieldType | undefined
-  if (fieldType) {
-    emit('dropType', fieldType)
-  }
+  over.value=false
+  target.value=null
+  const type=e.dataTransfer?.getData('application/x-eas-field-type') as FieldType|undefined
+  if(type) emit('dropType',type)
 }
 </script>
 
 <template>
   <div
     class="form-canvas"
-    :class="{ 'is-drop-active': isCanvasOver && fields.length === 0 }"
-    @dragover="onCanvasDragOver"
-    @dragleave="onCanvasDragLeave"
-    @drop="onCanvasDrop"
+    :class="{ 'is-drop-active': over && fields.length === 0 }"
+    @dragover="boxOver"
+    @dragleave="boxLeave"
+    @drop="boxDrop"
   >
     <div class="panel-title">
       表单画布
@@ -112,7 +103,7 @@ function onCanvasDrop(e: DragEvent) {
       :class="{
         'is-selected': selected === i,
         'has-issue': (issueCounts[i] ?? 0) > 0,
-        'is-drop-target': dropTargetIndex === i,
+        'is-drop-target': target === i,
       }"
       :data-path="`fields[${i}]`"
       :draggable="!readonly"
@@ -121,10 +112,10 @@ function onCanvasDrop(e: DragEvent) {
       @click="emit('select', i)"
       @keydown.enter.self="emit('select', i)"
       @keydown.space.self.prevent="emit('select', i)"
-      @dragstart="onCardDragStart($event, i)"
-      @dragover.stop="onCardDragOver($event, i)"
-      @dragleave.stop="onCardDragLeave($event, i)"
-      @drop.stop="onCardDrop($event, i)"
+      @dragstart="dragStart($event, i)"
+      @dragover.stop="dragOver($event, i)"
+      @dragleave.stop="dragLeave($event, i)"
+      @drop.stop="drop($event, i)"
     >
       <div class="card-head">
         <el-tag size="small" effect="plain">{{ FIELD_TYPE_LABEL[f.type] ?? f.type }}</el-tag>
@@ -150,7 +141,6 @@ function onCanvasDrop(e: DragEvent) {
           <el-button link type="danger" :icon="Delete" title="删除" @click="emit('remove', i)" />
         </span>
       </div>
-      <!-- 静态预览，不可交互 -->
       <div class="preview" aria-hidden="true">
         <el-input
           v-if="f.type === 'TEXT'"

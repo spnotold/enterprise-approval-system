@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// 节点生效条件：变量 + 运算符 + 值，多条规则按 AND / OR 组合
 import { computed } from 'vue'
 import { Close, Delete, Plus } from '@element-plus/icons-vue'
 import type { Condition, ConditionOp, ConditionRule } from '@/lib/types'
@@ -7,92 +6,90 @@ import { CONDITION_OP_LABEL } from '@/lib/labels'
 import ConditionValue from './ConditionValue.vue'
 import { OP_SYMBOL, conditionText, errAt, opsFor, type CondVar, type ErrMap } from './utils'
 
-const condition = defineModel<Condition | null | undefined>('condition')
+const condition=defineModel<Condition|null|undefined>('condition')
 
-const props = withDefaults(
+const props=withDefaults(
   defineProps<{
-    vars: CondVar[]
-    readonly?: boolean
-    /** 键为相对 condition 的路径，如 rules[0].value */
-    errors?: ErrMap
+    vars:CondVar[]
+    readonly?:boolean
+    errors?:ErrMap
   }>(),
-  { readonly: false, errors: () => ({}) },
+  {readonly:false,errors:()=>({})},
 )
 
-const MAX_RULES = 10
+const LIMIT=10
 
-const formVars = computed(() => props.vars.filter((v) => !v.system))
-const sysVars = computed(() => props.vars.filter((v) => v.system))
+const fvars=computed(()=>props.vars.filter((v)=>!v.system))
+const svars=computed(()=>props.vars.filter((v)=>v.system))
 
-function varOf(r: ConditionRule): CondVar | undefined {
-  return props.vars.find((v) => v.key === r.var)
+function find(r:ConditionRule):CondVar|undefined{
+  for(let i=0;i<props.vars.length;i++) if(props.vars[i].key===r.var) return props.vars[i]
+  return undefined
 }
 
-function newRule(): ConditionRule {
-  const v = props.vars[0]
-  if (!v) return { var: '', op: 'EQ', value: null }
-  return { var: v.key, op: v.kind === 'RADIO' ? 'EQ' : 'GTE', value: null }
+function make():ConditionRule{
+  const v=props.vars[0]
+  if(!v) return {var:'',op:'EQ',value:null}
+  return {var:v.key,op:v.kind==='RADIO'?'EQ':'GTE',value:null}
 }
 
-function toggle(on: boolean | string | number) {
-  condition.value = on ? { logic: 'AND', rules: [newRule()] } : undefined
+function toggle(on:boolean|string|number){
+  condition.value=on?{logic:'AND',rules:[make()]}:undefined
 }
 
-function addRule() {
-  if (!condition.value) return
-  if (condition.value.rules.length >= MAX_RULES) return
-  condition.value.rules.push(newRule())
+function add(){
+  if(!condition.value) return
+  if(condition.value.rules.length>=LIMIT) return
+  condition.value.rules.push(make())
 }
 
-function removeRule(k: number) {
-  condition.value?.rules.splice(k, 1)
+function del(k:number){
+  condition.value?.rules.splice(k,1)
 }
 
-function onVarChange(r: ConditionRule) {
-  const cv = varOf(r)
-  if (!opsFor(cv?.kind).includes(r.op)) r.op = 'EQ'
-  if (r.op === 'IN') {
-    r.values = []
+function onVar(r:ConditionRule){
+  const cv=find(r)
+  if(!opsFor(cv?.kind).includes(r.op)) r.op='EQ'
+  if(r.op==='IN'){
+    r.values=[]
     delete r.value
-  } else {
-    r.value = null
+  }else{
+    r.value=null
     delete r.values
   }
 }
 
-function onOpChange(r: ConditionRule) {
-  if (r.op === 'IN') {
-    if (!r.values) r.values = r.value ? [r.value] : []
+function onOp(r:ConditionRule){
+  if(r.op==='IN'){
+    if(!r.values) r.values=r.value?[r.value]:[]
     delete r.value
-  } else {
-    if (r.value === undefined) r.value = r.values?.[0] || null
+  }else{
+    if(r.value===undefined) r.value=r.values?.[0]||null
     delete r.values
   }
 }
 
-function inValues(r: ConditionRule): string[] {
-  return r.values ?? []
+function vals(r:ConditionRule):string[]{
+  return r.values??[]
 }
-function setInValue(r: ConditionRule, j: number, v: string | null | undefined) {
-  if (!r.values) r.values = []
-  r.values[j] = v ?? ''
+function setVal(r:ConditionRule,j:number,v:string|null|undefined){
+  if(!r.values) r.values=[]
+  r.values[j]=v??''
 }
-function addInValue(r: ConditionRule) {
-  if (!r.values) r.values = []
+function addVal(r:ConditionRule){
+  if(!r.values) r.values=[]
   r.values.push('')
 }
-function removeInValue(r: ConditionRule, j: number) {
-  r.values?.splice(j, 1)
+function delVal(r:ConditionRule,j:number){
+  r.values?.splice(j,1)
 }
 
-function opLabel(op: ConditionOp) {
+function label(op:ConditionOp){
   return `${OP_SYMBOL[op]}  ${CONDITION_OP_LABEL[op]}`
 }
 
-const generalErr = computed(() =>
-  [...(props.errors[''] ?? []), ...(props.errors.logic ?? []), ...(props.errors.rules ?? [])].join('；'),
-)
-const text = computed(() => conditionText(condition.value, props.vars))
+const err=computed(()=>[...(props.errors['']??[]),...(props.errors.logic??[]),...(props.errors.rules??[])].join('；'))
+const text=computed(()=>conditionText(condition.value,props.vars))
 </script>
 
 <template>
@@ -136,27 +133,27 @@ const text = computed(() => conditionText(condition.value, props.vars))
             filterable
             :disabled="readonly"
             class="c-var"
-            @change="onVarChange(r)"
+            @change="onVar(r)"
           >
-            <el-option-group v-if="sysVars.length" label="系统变量">
-              <el-option v-for="v in sysVars" :key="v.key" :value="v.key" :label="v.label" />
+            <el-option-group v-if="svars.length" label="系统变量">
+              <el-option v-for="v in svars" :key="v.key" :value="v.key" :label="v.label" />
             </el-option-group>
-            <el-option-group v-if="formVars.length" label="表单字段">
-              <el-option v-for="v in formVars" :key="v.key" :value="v.key" :label="v.label">
+            <el-option-group v-if="fvars.length" label="表单字段">
+              <el-option v-for="v in fvars" :key="v.key" :value="v.key" :label="v.label">
                 <span>{{ v.label }}</span>
                 <span class="muted small mono" style="margin-left: 8px">{{ v.key }}</span>
               </el-option>
             </el-option-group>
-            <el-option v-if="r.var && !varOf(r)" :value="r.var" :label="`${r.var}（不存在）`" disabled />
+            <el-option v-if="r.var && !find(r)" :value="r.var" :label="`${r.var}（不存在）`" disabled />
           </el-select>
-          <el-select v-model="r.op" :disabled="readonly" class="c-op" @change="onOpChange(r)">
-            <el-option v-for="op in opsFor(varOf(r)?.kind)" :key="op" :value="op" :label="opLabel(op)" />
+          <el-select v-model="r.op" :disabled="readonly" class="c-op" @change="onOp(r)">
+            <el-option v-for="op in opsFor(find(r)?.kind)" :key="op" :value="op" :label="label(op)" />
           </el-select>
           <div class="c-val">
             <template v-if="r.op === 'IN'">
               <el-select
-                v-if="varOf(r)?.kind === 'RADIO'"
-                :model-value="inValues(r)"
+                v-if="find(r)?.kind === 'RADIO'"
+                :model-value="vals(r)"
                 multiple
                 placeholder="选择一个或多个选项"
                 :disabled="readonly"
@@ -164,23 +161,23 @@ const text = computed(() => conditionText(condition.value, props.vars))
                 @update:model-value="(v: string[]) => (r.values = v)"
               >
                 <el-option
-                  v-for="o in varOf(r)?.options ?? []"
+                  v-for="o in find(r)?.options ?? []"
                   :key="o.value"
                   :value="o.value"
                   :label="o.label || o.value"
                 />
               </el-select>
               <div v-else class="in-list">
-                <div v-for="(val, j) in inValues(r)" :key="j" class="in-item">
+                <div v-for="(val, j) in vals(r)" :key="j" class="in-item">
                   <ConditionValue
                     :model-value="val"
-                    :kind="varOf(r)?.kind"
+                    :kind="find(r)?.kind"
                     :readonly="readonly"
-                    @update:model-value="(v) => setInValue(r, j, v)"
+                    @update:model-value="(v) => setVal(r, j, v)"
                   />
-                  <el-button v-if="!readonly" link :icon="Close" title="移除" @click="removeInValue(r, j)" />
+                  <el-button v-if="!readonly" link :icon="Close" title="移除" @click="delVal(r, j)" />
                 </div>
-                <el-button v-if="!readonly" link type="primary" :icon="Plus" size="small" @click="addInValue(r)">
+                <el-button v-if="!readonly" link type="primary" :icon="Plus" size="small" @click="addVal(r)">
                   添加值
                 </el-button>
               </div>
@@ -188,8 +185,8 @@ const text = computed(() => conditionText(condition.value, props.vars))
             <ConditionValue
               v-else
               v-model="r.value"
-              :kind="varOf(r)?.kind"
-              :options="varOf(r)?.options ?? []"
+              :kind="find(r)?.kind"
+              :options="find(r)?.options ?? []"
               :readonly="readonly"
             />
           </div>
@@ -200,7 +197,7 @@ const text = computed(() => conditionText(condition.value, props.vars))
             :icon="Delete"
             title="删除条件"
             class="c-del"
-            @click="removeRule(k)"
+            @click="del(k)"
           />
         </div>
         <div v-if="errAt(errors, `rules[${k}]`)" class="field-error-msg">{{ errAt(errors, `rules[${k}]`) }}</div>
@@ -211,14 +208,14 @@ const text = computed(() => conditionText(condition.value, props.vars))
           v-if="!readonly"
           size="small"
           :icon="Plus"
-          :disabled="condition.rules.length >= MAX_RULES || vars.length === 0"
-          @click="addRule"
+          :disabled="condition.rules.length >= LIMIT || vars.length === 0"
+          @click="add"
         >
           添加条件
         </el-button>
         <span v-if="text" class="cond-text">条件：{{ text }}</span>
       </div>
-      <div v-if="generalErr" class="field-error-msg">{{ generalErr }}</div>
+      <div v-if="err" class="field-error-msg">{{ err }}</div>
     </template>
   </div>
 </template>

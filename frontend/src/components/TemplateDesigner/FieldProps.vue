@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// 字段属性面板：基本属性与按类型的校验规则（FormField / FieldRules）
 import { computed, ref } from 'vue'
 import { ArrowDown, ArrowUp, Delete, Plus } from '@element-plus/icons-vue'
 import type { FieldRules, FormField } from '@/lib/types'
@@ -21,180 +20,174 @@ import {
   type ErrMap,
 } from './utils'
 
-const field = defineModel<FormField>('field', { required: true })
+const field=defineModel<FormField>('field',{required:true})
 
-const props = withDefaults(
+const props=withDefaults(
   defineProps<{
-    /** 全部字段（只读，用于唯一性检查与“不早于”候选） */
-    fields: FormField[]
-    index: number
-    readonly?: boolean
-    /** 服务端校验问题，键为相对本字段的路径 */
-    issues?: ErrMap
+    fields:FormField[]
+    index:number
+    readonly?:boolean
+    issues?:ErrMap
   }>(),
-  { readonly: false, issues: () => ({}) },
+  {readonly:false,issues:()=>({})},
 )
 
-const emit = defineEmits<{
-  /** 勾选“统计金额”，由上层取消其他字段的勾选 */
-  statAmount: []
-  renameKey: [oldKey: string, newKey: string]
+const emit=defineEmits<{
+  statAmount:[]
+  renameKey:[oldKey:string,newKey:string]
 }>()
 
-const errors = computed(() => mergeErr(props.issues, fieldProblems(field.value, props.index, props.fields)))
-const e = (sub: string) => errAt(errors.value, sub)
-const p = (sub: string) => `fields[${props.index}].${sub}`
+const errs=computed(()=>mergeErr(props.issues,fieldProblems(field.value,props.index,props.fields)))
+const e=(sub:string)=>errAt(errs.value,sub)
+const p=(sub:string)=>`fields[${props.index}].${sub}`
 
-const serverList = computed(() =>
-  Object.entries(props.issues).flatMap(([path, list]) => list.map((message) => ({ path, message }))),
-)
+const list=computed(()=>{
+  const out:{path:string;message:string}[]=[]
+  const entries=Object.entries(props.issues)
+  for(let i=0;i<entries.length;i++){
+    const [path,arr]=entries[i]
+    for(let j=0;j<arr.length;j++) out.push({path,message:arr[j]})
+  }
+  return out
+})
 
-// ---------- 规则读写：空值删除对应键，保持 JSON 干净 ----------
-
-function setRule<K extends keyof FieldRules>(k: K, v: FieldRules[K] | null | undefined | '') {
-  const f = field.value
-  if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) {
-    if (f.rules) {
+function setRule<K extends keyof FieldRules>(k:K,v:FieldRules[K]|null|undefined|''){
+  const f=field.value
+  if(v===null||v===undefined||v===''||(Array.isArray(v)&&v.length===0)){
+    if(f.rules){
       delete f.rules[k]
-      if (Object.keys(f.rules).length === 0) delete f.rules
+      if(Object.keys(f.rules).length===0) delete f.rules
     }
     return
   }
-  if (!f.rules) f.rules = {}
-  f.rules[k] = v as FieldRules[K]
+  if(!f.rules) f.rules={}
+  f.rules[k]=v as FieldRules[K]
 }
 
-type NumKey = 'minLength' | 'maxLength' | 'precision' | 'maxCount' | 'maxSizeMb'
-type StrKey = 'pattern' | 'patternMessage' | 'min' | 'max' | 'step' | 'earliest' | 'latest' | 'notBefore'
+type NumKey='minLength'|'maxLength'|'precision'|'maxCount'|'maxSizeMb'
+type StrKey='pattern'|'patternMessage'|'min'|'max'|'step'|'earliest'|'latest'|'notBefore'
 
-function numRule(k: NumKey) {
-  return computed<number | undefined>({
-    get: () => field.value.rules?.[k] ?? undefined,
-    set: (v) => setRule(k, v ?? null),
+function num(k:NumKey){
+  return computed<number|undefined>({
+    get:()=>field.value.rules?.[k]??undefined,
+    set:(v)=>setRule(k,v??null),
   })
 }
-function strRule(k: StrKey) {
+function str(k:StrKey){
   return computed<string>({
-    get: () => field.value.rules?.[k] ?? '',
-    set: (v) => setRule(k, v ?? null),
+    get:()=>field.value.rules?.[k]??'',
+    set:(v)=>setRule(k,v??null),
   })
 }
 
-const minLength = numRule('minLength')
-const maxLength = numRule('maxLength')
-const precision = numRule('precision')
-const maxCount = numRule('maxCount')
-const maxSizeMb = numRule('maxSizeMb')
-const pattern = strRule('pattern')
-const patternMessage = strRule('patternMessage')
-const min = strRule('min')
-const max = strRule('max')
-const step = strRule('step')
-const earliest = strRule('earliest')
-const latest = strRule('latest')
-const notBefore = strRule('notBefore')
+const minLen=num('minLength')
+const maxLen=num('maxLength')
+const prec=num('precision')
+const maxCnt=num('maxCount')
+const maxMb=num('maxSizeMb')
+const pat=str('pattern')
+const patMsg=str('patternMessage')
+const min=str('min')
+const max=str('max')
+const step=str('step')
+const early=str('earliest')
+const late=str('latest')
+const after=str('notBefore')
 
-const minCents = computed<number | null>({
-  get: () => field.value.rules?.minCents ?? null,
-  set: (v) => setRule('minCents', v),
+const minCents=computed<number|null>({
+  get:()=>field.value.rules?.minCents??null,
+  set:(v)=>setRule('minCents',v),
 })
-const maxCents = computed<number | null>({
-  get: () => field.value.rules?.maxCents ?? null,
-  set: (v) => setRule('maxCents', v),
+const maxCents=computed<number|null>({
+  get:()=>field.value.rules?.maxCents??null,
+  set:(v)=>setRule('maxCents',v),
 })
-const allowedTypes = computed<string[]>({
-  get: () => field.value.rules?.allowedTypes ?? [],
-  set: (v) => setRule('allowedTypes', v),
+const types=computed<string[]>({
+  get:()=>field.value.rules?.allowedTypes??[],
+  set:(v)=>setRule('allowedTypes',v),
 })
 
-function setText(k: 'placeholder' | 'help', v: string) {
-  field.value[k] = v === '' ? undefined : v
+function setTxt(k:'placeholder'|'help',v:string){
+  field.value[k]=v===''?undefined:v
 }
 
-const textMax = computed(() => (field.value.type === 'TEXTAREA' ? TEXT_MAX.TEXTAREA : TEXT_MAX.TEXT))
+const cap=computed(()=>(field.value.type==='TEXTAREA'?TEXT_MAX.TEXTAREA:TEXT_MAX.TEXT))
 
-// ---------- 字段标识：失焦时去空白，并通知上层同步引用 ----------
-
-let keyAtFocus = field.value.key
-function onKeyChange(v: string) {
-  const next = (v ?? '').trim()
-  if (next !== v) field.value.key = next
-  const old = keyAtFocus
-  if (old && next && old !== next && FIELD_KEY_RE.test(next) && !fieldKeyProblem(next, props.index, props.fields)) {
-    emit('renameKey', old, next)
+let prev=field.value.key
+function onKey(v:string){
+  const next=(v??'').trim()
+  if(next!==v) field.value.key=next
+  const old=prev
+  if(old&&next&&old!==next&&FIELD_KEY_RE.test(next)&&!fieldKeyProblem(next,props.index,props.fields)){
+    emit('renameKey',old,next)
   }
-  keyAtFocus = next
+  prev=next
 }
 
-// ---------- 正则 ----------
-
-type PatternMode = 'NONE' | 'MOBILE' | 'EMAIL' | 'CUSTOM'
-const patternMode = ref<PatternMode>(
-  field.value.rules?.patternPreset ?? (field.value.rules?.pattern ? 'CUSTOM' : 'NONE'),
-)
-function setPatternMode(m: PatternMode) {
-  patternMode.value = m
-  if (m === 'NONE') {
-    setRule('patternPreset', null)
-    setRule('pattern', null)
-    setRule('patternMessage', null)
-  } else if (m === 'CUSTOM') {
-    setRule('patternPreset', null)
-  } else {
-    setRule('patternPreset', m)
-    setRule('pattern', null)
+type Mode='NONE'|'MOBILE'|'EMAIL'|'CUSTOM'
+const mode=ref<Mode>(field.value.rules?.patternPreset??(field.value.rules?.pattern?'CUSTOM':'NONE'))
+function setMode(m:Mode){
+  mode.value=m
+  if(m==='NONE'){
+    setRule('patternPreset',null)
+    setRule('pattern',null)
+    setRule('patternMessage',null)
+  }else if(m==='CUSTOM'){
+    setRule('patternPreset',null)
+  }else{
+    setRule('patternPreset',m)
+    setRule('pattern',null)
   }
 }
-const patternMessagePlaceholder = computed(() =>
-  patternMode.value === 'MOBILE' || patternMode.value === 'EMAIL'
-    ? PATTERN_PRESETS[patternMode.value].message
-    : `${field.value.label || '该字段'}格式不正确`,
+const patTip=computed(()=>
+  mode.value==='MOBILE'||mode.value==='EMAIL'
+    ?PATTERN_PRESETS[mode.value].message
+    :`${field.value.label||'该字段'}格式不正确`,
 )
 
-// ---------- 日期 ----------
-
-function normalizeToken(k: 'earliest' | 'latest') {
-  const v = field.value.rules?.[k]
-  if (v) setRule(k, v.trim().toUpperCase())
+function fixTok(k:'earliest'|'latest'){
+  const v=field.value.rules?.[k]
+  if(v) setRule(k,v.trim().toUpperCase())
 }
-function resolvedHint(v: string): string {
-  if (!v || !/^TODAY/i.test(v.trim())) return ''
-  const d = resolveDateToken(v)
-  return d ? `按今天计算为 ${d}` : ''
+function hint(v:string):string{
+  if(!v||!/^TODAY/i.test(v.trim())) return ''
+  const d=resolveDateToken(v)
+  return d?`按今天计算为 ${d}`:''
 }
-const otherDateFields = computed(() =>
-  props.fields.filter((f, i) => i !== props.index && f.type === 'DATE' && f.key),
-)
+const dates=computed(()=>{
+  const out:FormField[]=[]
+  for(let i=0;i<props.fields.length;i++){
+    const f=props.fields[i]
+    if(i!==props.index&&f.type==='DATE'&&f.key) out.push(f)
+  }
+  return out
+})
 
-// ---------- 单选项 ----------
-
-const options = computed(() => field.value.options ?? [])
-function addOption() {
-  if (!field.value.options) field.value.options = []
-  const list = field.value.options
-  if (list.length >= MAX_OPTIONS) return
-  list.push({ value: nextOptionValue(list), label: `选项${list.length + 1}` })
+const opts=computed(()=>field.value.options??[])
+function addOpt(){
+  if(!field.value.options) field.value.options=[]
+  const arr=field.value.options
+  if(arr.length>=MAX_OPTIONS) return
+  arr.push({value:nextOptionValue(arr),label:`选项${arr.length+1}`})
 }
-function moveOption(k: number, delta: -1 | 1) {
-  const list = field.value.options
-  if (!list) return
-  const j = k + delta
-  if (j < 0 || j >= list.length) return
-  const [o] = list.splice(k, 1)
-  list.splice(j, 0, o)
+function moveOpt(k:number,dir:-1|1){
+  const arr=field.value.options
+  if(!arr) return
+  const j=k+dir
+  if(j<0||j>=arr.length) return
+  const [o]=arr.splice(k,1)
+  arr.splice(j,0,o)
 }
-function removeOption(k: number) {
-  field.value.options?.splice(k, 1)
+function delOpt(k:number){
+  field.value.options?.splice(k,1)
 }
 
-// ---------- 统计金额 ----------
-
-function onStat(v: boolean | string | number) {
-  if (v) {
-    field.value.statAmount = true
+function onStat(v:boolean|string|number){
+  if(v){
+    field.value.statAmount=true
     emit('statAmount')
-  } else {
-    field.value.statAmount = undefined
+  }else{
+    field.value.statAmount=undefined
   }
 }
 </script>
@@ -207,10 +200,10 @@ function onStat(v: boolean | string | number) {
       <span class="muted small">第 {{ index + 1 }} 个字段</span>
     </div>
 
-    <el-alert v-if="serverList.length" type="error" :closable="false" class="issue-alert">
-      <template #title>本字段有 {{ serverList.length }} 个校验问题</template>
+    <el-alert v-if="list.length" type="error" :closable="false" class="issue-alert">
+      <template #title>本字段有 {{ list.length }} 个校验问题</template>
       <ul class="issue-ul">
-        <li v-for="(it, k) in serverList" :key="k">
+        <li v-for="(it, k) in list" :key="k">
           {{ it.message }}<span v-if="it.path" class="mono muted small">（{{ it.path }}）</span>
         </li>
       </ul>
@@ -225,8 +218,8 @@ function onStat(v: boolean | string | number) {
         class="mono"
         maxlength="32"
         placeholder="如 leaveType"
-        @focus="keyAtFocus = field.key"
-        @change="onKeyChange"
+        @focus="prev = field.key"
+        @change="onKey"
       />
       <div class="muted small item-hint">
         以字母开头，只含字母、数字、下划线；不区分大小写唯一。修改后会同步更新“不早于”和节点条件中的引用。
@@ -245,7 +238,7 @@ function onStat(v: boolean | string | number) {
         :model-value="field.placeholder ?? ''"
         maxlength="100"
         placeholder="输入框内的灰色提示，可不填"
-        @update:model-value="(v: string) => setText('placeholder', v)"
+        @update:model-value="(v: string) => setTxt('placeholder', v)"
       />
     </el-form-item>
     <el-form-item label="帮助说明" :error="e('help')" :data-path="p('help')">
@@ -256,20 +249,19 @@ function onStat(v: boolean | string | number) {
         maxlength="200"
         show-word-limit
         placeholder="显示在字段下方的说明，可不填"
-        @update:model-value="(v: string) => setText('help', v)"
+        @update:model-value="(v: string) => setTxt('help', v)"
       />
     </el-form-item>
 
     <el-divider content-position="left">校验规则</el-divider>
 
-    <!-- 文本 -->
     <template v-if="field.type === 'TEXT' || field.type === 'TEXTAREA'">
       <div class="row2">
         <el-form-item label="最小长度" :error="e('rules.minLength')" :data-path="p('rules.minLength')">
           <el-input-number
-            v-model="minLength"
+            v-model="minLen"
             :min="0"
-            :max="textMax"
+            :max="cap"
             :step="1"
             step-strictly
             controls-position="right"
@@ -278,17 +270,17 @@ function onStat(v: boolean | string | number) {
         </el-form-item>
         <el-form-item label="最大长度" :error="e('rules.maxLength')" :data-path="p('rules.maxLength')">
           <el-input-number
-            v-model="maxLength"
+            v-model="maxLen"
             :min="1"
-            :max="textMax"
+            :max="cap"
             :step="1"
             step-strictly
             controls-position="right"
-            :placeholder="`默认 ${textMax}`"
+            :placeholder="`默认 ${cap}`"
           />
         </el-form-item>
       </div>
-      <div class="muted small item-hint">长度按字符计，最大不超过 {{ textMax }}。</div>
+      <div class="muted small item-hint">长度按字符计，最大不超过 {{ cap }}。</div>
 
       <template v-if="field.type === 'TEXT'">
         <el-form-item
@@ -297,7 +289,7 @@ function onStat(v: boolean | string | number) {
           :data-path="p('rules.patternPreset')"
           class="mt"
         >
-          <el-radio-group :model-value="patternMode" @update:model-value="(v) => setPatternMode(v as PatternMode)">
+          <el-radio-group :model-value="mode" @update:model-value="(v) => setMode(v as Mode)">
             <el-radio-button value="NONE">不限</el-radio-button>
             <el-radio-button value="MOBILE">手机号</el-radio-button>
             <el-radio-button value="EMAIL">邮箱</el-radio-button>
@@ -305,29 +297,28 @@ function onStat(v: boolean | string | number) {
           </el-radio-group>
         </el-form-item>
         <el-form-item
-          v-if="patternMode === 'CUSTOM'"
+          v-if="mode === 'CUSTOM'"
           label="正则表达式"
           :error="e('rules.pattern')"
           :data-path="p('rules.pattern')"
         >
-          <el-input v-model="pattern" class="mono" maxlength="200" placeholder="如 ^[A-Z]{2}\d{6}$" />
+          <el-input v-model="pat" class="mono" maxlength="200" placeholder="如 ^[A-Z]{2}\d{6}$" />
         </el-form-item>
         <el-form-item
-          v-if="patternMode !== 'NONE'"
+          v-if="mode !== 'NONE'"
           label="格式错误提示"
           :error="e('rules.patternMessage')"
           :data-path="p('rules.patternMessage')"
         >
-          <el-input v-model="patternMessage" maxlength="50" :placeholder="patternMessagePlaceholder" />
+          <el-input v-model="patMsg" maxlength="50" :placeholder="patTip" />
         </el-form-item>
       </template>
     </template>
 
-    <!-- 数字 -->
     <template v-else-if="field.type === 'NUMBER'">
       <el-form-item label="小数位数" :error="e('rules.precision')" :data-path="p('rules.precision')">
         <el-input-number
-          v-model="precision"
+          v-model="prec"
           :min="0"
           :max="4"
           :step="1"
@@ -351,7 +342,6 @@ function onStat(v: boolean | string | number) {
       </el-form-item>
     </template>
 
-    <!-- 金额 -->
     <template v-else-if="field.type === 'AMOUNT'">
       <div class="row2">
         <el-form-item label="最小金额（元）" :error="e('rules.minCents')" :data-path="p('rules.minCents')">
@@ -367,25 +357,24 @@ function onStat(v: boolean | string | number) {
       </el-form-item>
     </template>
 
-    <!-- 日期 -->
     <template v-else-if="field.type === 'DATE'">
       <div class="row2">
         <el-form-item label="最早日期" :error="e('rules.earliest')" :data-path="p('rules.earliest')">
-          <el-input v-model="earliest" class="mono" placeholder="不限，如 TODAY-7" @blur="normalizeToken('earliest')" />
-          <div v-if="resolvedHint(earliest)" class="muted small item-hint">{{ resolvedHint(earliest) }}</div>
+          <el-input v-model="early" class="mono" placeholder="不限，如 TODAY-7" @blur="fixTok('earliest')" />
+          <div v-if="hint(early)" class="muted small item-hint">{{ hint(early) }}</div>
         </el-form-item>
         <el-form-item label="最晚日期" :error="e('rules.latest')" :data-path="p('rules.latest')">
-          <el-input v-model="latest" class="mono" placeholder="不限，如 TODAY+30" @blur="normalizeToken('latest')" />
-          <div v-if="resolvedHint(latest)" class="muted small item-hint">{{ resolvedHint(latest) }}</div>
+          <el-input v-model="late" class="mono" placeholder="不限，如 TODAY+30" @blur="fixTok('latest')" />
+          <div v-if="hint(late)" class="muted small item-hint">{{ hint(late) }}</div>
         </el-form-item>
       </div>
       <div class="muted small item-hint">
         可填 YYYY-MM-DD，或 TODAY、TODAY+N、TODAY-N（N 为天数，按上海时区的当天计算）。
       </div>
       <el-form-item label="不早于" :error="e('rules.notBefore')" :data-path="p('rules.notBefore')" class="mt">
-        <el-select v-model="notBefore" clearable placeholder="不限" style="width: 100%">
+        <el-select v-model="after" clearable placeholder="不限" style="width: 100%">
           <el-option
-            v-for="f in otherDateFields"
+            v-for="f in dates"
             :key="f.key"
             :value="f.key"
             :label="`${f.label || f.key}（${f.key}）`"
@@ -395,7 +384,6 @@ function onStat(v: boolean | string | number) {
       </el-form-item>
     </template>
 
-    <!-- 单选 -->
     <template v-else-if="field.type === 'RADIO'">
       <el-form-item label="选项" required :error="e('options')" :data-path="p('options')">
         <div class="opt-list">
@@ -405,7 +393,7 @@ function onStat(v: boolean | string | number) {
             <span />
           </div>
           <div
-            v-for="(o, k) in options"
+            v-for="(o, k) in opts"
             :key="k"
             class="opt-row"
             :class="{ 'cell-error': !!e(`options[${k}]`) }"
@@ -414,35 +402,34 @@ function onStat(v: boolean | string | number) {
             <el-input v-model="o.label" maxlength="50" placeholder="如 年假" />
             <el-input v-model="o.value" class="mono" maxlength="50" placeholder="如 ANNUAL" />
             <span v-if="!readonly" class="opt-actions">
-              <el-button link :icon="ArrowUp" :disabled="k === 0" title="上移" @click="moveOption(k, -1)" />
+              <el-button link :icon="ArrowUp" :disabled="k === 0" title="上移" @click="moveOpt(k, -1)" />
               <el-button
                 link
                 :icon="ArrowDown"
-                :disabled="k === options.length - 1"
+                :disabled="k === opts.length - 1"
                 title="下移"
-                @click="moveOption(k, 1)"
+                @click="moveOpt(k, 1)"
               />
-              <el-button link type="danger" :icon="Delete" title="删除" @click="removeOption(k)" />
+              <el-button link type="danger" :icon="Delete" title="删除" @click="delOpt(k)" />
             </span>
           </div>
           <div class="opt-foot">
-            <el-button size="small" :icon="Plus" :disabled="options.length >= MAX_OPTIONS" @click="addOption">
+            <el-button size="small" :icon="Plus" :disabled="opts.length >= MAX_OPTIONS" @click="addOpt">
               添加选项
             </el-button>
             <span class="muted small">
-              {{ options.length }} / {{ MAX_OPTIONS }}（{{ MIN_OPTIONS }}–{{ MAX_OPTIONS }} 项，值不能重复；值用于保存与条件判断）
+              {{ opts.length }} / {{ MAX_OPTIONS }}（{{ MIN_OPTIONS }}–{{ MAX_OPTIONS }} 项，值不能重复；值用于保存与条件判断）
             </span>
           </div>
         </div>
       </el-form-item>
     </template>
 
-    <!-- 附件 -->
     <template v-else-if="field.type === 'ATTACHMENT'">
       <div class="row2">
         <el-form-item label="最多文件数" :error="e('rules.maxCount')" :data-path="p('rules.maxCount')">
           <el-input-number
-            v-model="maxCount"
+            v-model="maxCnt"
             :min="1"
             :max="10"
             :step="1"
@@ -453,7 +440,7 @@ function onStat(v: boolean | string | number) {
         </el-form-item>
         <el-form-item label="单个文件上限（MB）" :error="e('rules.maxSizeMb')" :data-path="p('rules.maxSizeMb')">
           <el-input-number
-            v-model="maxSizeMb"
+            v-model="maxMb"
             :min="1"
             :max="10"
             :step="1"
@@ -464,7 +451,7 @@ function onStat(v: boolean | string | number) {
         </el-form-item>
       </div>
       <el-form-item label="允许的类型" :error="e('rules.allowedTypes')" :data-path="p('rules.allowedTypes')">
-        <el-checkbox-group v-model="allowedTypes">
+        <el-checkbox-group v-model="types">
           <el-checkbox v-for="t in ATTACHMENT_TYPES" :key="t.value" :value="t.value">{{ t.label }}</el-checkbox>
         </el-checkbox-group>
         <div class="muted small item-hint">不勾选表示 JPEG、PNG、PDF 均可；单个文件不超过 10 MB。</div>

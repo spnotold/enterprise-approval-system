@@ -11,7 +11,15 @@ import java.util.List;
 @RequestMapping("/templates")
 @RequiredArgsConstructor
 public class TemplateController {
-    private final TemplateService service;
-    @GetMapping("/available") public ApiResponse<List<Option>> available(){return ApiResponse.ok(service.available());}
-    @GetMapping("/{id}/current") public ApiResponse<Detail> current(@PathVariable Long id){return ApiResponse.ok(service.current(id));}
+    private final TemplateService svc;
+
+    @GetMapping("/available")
+    public ApiResponse<List<Option>> available(){
+        return ApiResponse.ok(svc.available());
+    }
+
+    @GetMapping("/{id}/current")
+    public ApiResponse<Detail> current(@PathVariable Long id){
+        return ApiResponse.ok(svc.current(id));
+    }
 }
